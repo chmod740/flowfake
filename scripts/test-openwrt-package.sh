@@ -77,6 +77,7 @@ for path in \
 	www/luci-static/resources/view/flowfake/status.js \
 	www/luci-static/resources/view/flowfake/tcp.js \
 	www/luci-static/resources/view/flowfake/udp.js \
+	www/luci-static/resources/flowfake/flowfake.css \
 	www/luci-static/resources/view/flowfake/diagnostics.js; do
 	require_file "$WORK_DIR/$path"
 done
