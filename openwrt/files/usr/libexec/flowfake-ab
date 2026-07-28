@@ -1,0 +1,461 @@
+#!/bin/sh
+
+. /usr/share/libubox/jshn.sh
+
+SELF=/usr/libexec/flowfake-ab
+FIREWALL=/usr/libexec/flowfake-firewall
+CONFIG=/var/run/flowfake/config.json
+ACTIVE=/var/run/flowfake/service.active
+AB_OFF=/var/run/flowfake/ab.off
+PID_FILE=/var/run/flowfake/ab.pid
+CHILD_FILE=/var/run/flowfake/ab.child
+RESTORE_FILE=/var/run/flowfake/ab.restore
+RUN_DIR=/tmp/flowfake-ab
+RESULT_FILE=$RUN_DIR/result.json
+SUMMARY_FILE=$RUN_DIR/result.md
+RUNS_FILE=$RUN_DIR/runs.tsv
+PHASE_FILE=$RUN_DIR/phase
+LOG_FILE=$RUN_DIR/run.log
+
+json_error() {
+	json_init
+	json_add_boolean running 0
+	json_add_string error "$1"
+	json_dump
+}
+
+pid_matches() {
+	local pid="$1"
+	local pattern="$2"
+	local command_line
+	case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+	[ -r "/proc/$pid/cmdline" ] || return 1
+	command_line="$(tr '\000' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+	case "$command_line" in *"$pattern"*) return 0 ;; *) return 1 ;; esac
+}
+
+is_alive() {
+	local pid
+	pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+	pid_matches "$pid" "flowfake-ab _run" && kill -0 "$pid" 2>/dev/null
+}
+
+as_uint() {
+	local value="$1"
+	local minimum="$2"
+	local maximum="$3"
+	case "$value" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$value" -ge "$minimum" ] && [ "$value" -le "$maximum" ]
+}
+
+is_json_true() {
+	case "$1" in 1|true) return 0 ;; *) return 1 ;; esac
+}
+
+port_is_selected() {
+	local wanted="$1"
+	local ports token first last old_ifs
+	ports="$(printf '%s' "$2" | sed 's/[[:space:]]//g')"
+	[ -n "$ports" ] || return 0
+	old_ifs="$IFS"
+	IFS=,
+	for token in $ports; do
+		case "$token" in
+			*-*)
+				first="${token%%-*}"
+				last="${token#*-}"
+				if [ "$wanted" -ge "$first" ] 2>/dev/null &&
+					[ "$wanted" -le "$last" ] 2>/dev/null; then
+					IFS="$old_ifs"
+					return 0
+				fi
+				;;
+			*)
+				if [ "$wanted" = "$token" ]; then
+					IFS="$old_ifs"
+					return 0
+				fi
+				;;
+		esac
+	done
+	IFS="$old_ifs"
+	return 1
+}
+
+load_ab_config() {
+	protocol="$(uci -q get flowfake.ab.protocol || printf '%s' both)"
+	target="$(uci -q get flowfake.ab.target_host || true)"
+	tcp_port="$(uci -q get flowfake.ab.tcp_port || printf '%s' 5201)"
+	udp_port="$(uci -q get flowfake.ab.udp_port || printf '%s' 5201)"
+	config_duration="$(uci -q get flowfake.ab.duration || printf '%s' 10)"
+	parallel="$(uci -q get flowfake.ab.parallel || printf '%s' 1)"
+
+	case "$protocol" in tcp|udp|both) ;; *) return 1 ;; esac
+	case "$target" in ''|*[!A-Za-z0-9._:%-]*) return 1 ;; esac
+	[ -n "$target" ] || return 1
+	[ "${#target}" -le 253 ] || return 1
+	as_uint "$tcp_port" 1 65535 || return 1
+	as_uint "$udp_port" 1 65535 || return 1
+	as_uint "$config_duration" 5 60 || return 1
+	as_uint "$parallel" 1 8 || return 1
+}
+
+validate_selected_protocols() {
+	local tcp_enabled udp_enabled tcp_ports udp_ports
+	[ -r "$CONFIG" ] || return 1
+	tcp_enabled="$(jsonfilter -i "$CONFIG" -e '@.tcp.enabled' 2>/dev/null || true)"
+	udp_enabled="$(jsonfilter -i "$CONFIG" -e '@.udp.enabled' 2>/dev/null || true)"
+	tcp_ports="$(jsonfilter -i "$CONFIG" -e '@.tcp.ports' 2>/dev/null || true)"
+	udp_ports="$(jsonfilter -i "$CONFIG" -e '@.udp.ports' 2>/dev/null || true)"
+
+	case "$protocol" in
+		tcp)
+			is_json_true "$tcp_enabled" || return 1
+			port_is_selected "$tcp_port" "$tcp_ports" || return 1
+			;;
+		udp)
+			is_json_true "$udp_enabled" || return 1
+			port_is_selected "$udp_port" "$udp_ports" || return 1
+			;;
+		both)
+			is_json_true "$tcp_enabled" && is_json_true "$udp_enabled" || return 1
+			port_is_selected "$tcp_port" "$tcp_ports" || return 1
+			port_is_selected "$udp_port" "$udp_ports" || return 1
+			;;
+	esac
+}
+
+set_test_state() {
+	local state="$1"
+	printf '%s\n' "$state" >"$PHASE_FILE"
+	case "$state" in
+		off)
+			: >"$AB_OFF"
+			"$FIREWALL" remove
+			;;
+		on)
+			rm -f "$AB_OFF"
+			"$FIREWALL" apply
+			;;
+	esac
+	sleep 1
+}
+
+extract_first() {
+	local file="$1"
+	shift
+	local expression value
+	for expression in "$@"; do
+		value="$(jsonfilter -i "$file" -e "$expression" 2>/dev/null || true)"
+		if [ -n "$value" ]; then
+			printf '%s' "$value"
+			return 0
+		fi
+	done
+	return 1
+}
+
+run_probe() {
+	local state="$1"
+	local kind="$2"
+	local duration="$3"
+	local index="$4"
+	local raw_file ok bps mbps loss error command_port
+
+	raw_file="$RUN_DIR/${index}-${state}-${kind}.json"
+	ok=0
+	bps=
+	mbps=
+	loss=
+	error=
+	case "$kind" in
+		tcp)
+			command_port="$tcp_port"
+			iperf3 -c "$target" -p "$command_port" -t "$duration" \
+				-P "$parallel" -J >"$raw_file" 2>&1 &
+			;;
+		udp)
+			command_port="$udp_port"
+			# Keep production probes bounded: 10 Mbit/s per parallel stream.
+			iperf3 -c "$target" -p "$command_port" -u -b 10M \
+				-t "$duration" -P "$parallel" -J >"$raw_file" 2>&1 &
+			;;
+	esac
+	child=$!
+	printf '%s\n' "$child" >"$CHILD_FILE"
+	if wait "$child"; then
+		ok=1
+	fi
+	rm -f "$CHILD_FILE"
+
+	bps="$(extract_first "$raw_file" \
+		'@.end.sum_received.bits_per_second' \
+		'@.end.sum.bits_per_second' \
+		'@.end.sum_sent.bits_per_second' || true)"
+	if [ -n "$bps" ]; then
+		mbps="$(awk -v bps="$bps" 'BEGIN { printf "%.3f", bps / 1000000 }')"
+	fi
+	loss="$(extract_first "$raw_file" '@.end.sum.lost_percent' \
+		'@.end.sum_received.lost_percent' || true)"
+	error="$(extract_first "$raw_file" '@.error' || true)"
+	error="$(printf '%s' "$error" | tr '|\t\r\n' '    ')"
+	printf '%s|%s|%s|%s|%s|%s|%s\n' \
+		"$state" "$kind" "$ok" "$mbps" "$loss" "$error" "$raw_file" >>"$RUNS_FILE"
+}
+
+average_for() {
+	local kind="$1"
+	local state="$2"
+	awk -F '|' -v kind="$kind" -v state="$state" '
+		$1 == state && $2 == kind && $3 == 1 && $4 != "" {
+			sum += $4
+			count++
+		}
+		END {
+			if (count) printf "%.3f", sum / count
+		}
+	' "$RUNS_FILE"
+}
+
+delta_for() {
+	local off="$1"
+	local on="$2"
+	if [ -n "$off" ] && [ -n "$on" ]; then
+		awk -v off="$off" -v on="$on" \
+			'BEGIN { if (off != 0) printf "%.2f", (on - off) * 100 / off }'
+	fi
+}
+
+write_results() {
+	local started="$1"
+	local finished="$2"
+	local sequence="$3"
+	local state kind ok mbps loss error raw
+	local tcp_off tcp_on tcp_delta udp_off udp_on udp_delta old_ifs
+
+	tcp_off="$(average_for tcp off)"
+	tcp_on="$(average_for tcp on)"
+	tcp_delta="$(delta_for "$tcp_off" "$tcp_on")"
+	udp_off="$(average_for udp off)"
+	udp_on="$(average_for udp on)"
+	udp_delta="$(delta_for "$udp_off" "$udp_on")"
+
+	json_init
+	json_add_boolean running 0
+	json_add_string error ""
+	json_add_int started_at "$started"
+	json_add_int finished_at "$finished"
+	json_add_string target "$target"
+	json_add_string protocol "$protocol"
+	json_add_int duration "$duration"
+	json_add_int parallel "$parallel"
+	json_add_string sequence "$sequence"
+	json_add_object summary
+	json_add_string tcp_off_mbps "$tcp_off"
+	json_add_string tcp_on_mbps "$tcp_on"
+	json_add_string tcp_delta_percent "$tcp_delta"
+	json_add_string udp_off_mbps "$udp_off"
+	json_add_string udp_on_mbps "$udp_on"
+	json_add_string udp_delta_percent "$udp_delta"
+	json_close_object
+	json_add_array runs
+	old_ifs="$IFS"
+	IFS='|'
+	while read -r state kind ok mbps loss error raw; do
+		[ -n "$state" ] || continue
+		json_add_object
+		json_add_string state "$state"
+		json_add_string protocol "$kind"
+		json_add_boolean ok "$ok"
+		json_add_string mbps "$mbps"
+		json_add_string loss_percent "$loss"
+		json_add_string error "$error"
+		json_add_string raw_file "$raw"
+		json_close_object
+	done <"$RUNS_FILE"
+	IFS="$old_ifs"
+	json_close_array
+	json_add_string note "This A/B result shows correlation in this test path; it does not prove ISP classifier behavior."
+	json_dump >"$RESULT_FILE"
+
+	{
+		printf '# FlowFake A/B result\n\n'
+		# shellcheck disable=SC2016
+		printf -- '- Target: `%s`\n' "$target"
+		# shellcheck disable=SC2016
+		printf -- '- Sequence: `%s`\n' "$sequence"
+		# shellcheck disable=SC2016
+		printf -- '- TCP: off `%s` Mbit/s, on `%s` Mbit/s, delta `%s%%`\n' \
+			"${tcp_off:-n/a}" "${tcp_on:-n/a}" "${tcp_delta:-n/a}"
+		# shellcheck disable=SC2016
+		printf -- '- UDP: off `%s` Mbit/s, on `%s` Mbit/s, delta `%s%%`\n\n' \
+			"${udp_off:-n/a}" "${udp_on:-n/a}" "${udp_delta:-n/a}"
+		printf '%s\n' \
+			'The measurements are alternating samples, not proof of a particular ISP policy.'
+	} >"$SUMMARY_FILE"
+}
+
+restore_firewall() {
+	local restore
+	restore="$(cat "$RESTORE_FILE" 2>/dev/null || printf '%s' remove)"
+	rm -f "$AB_OFF"
+	case "$restore" in
+		apply)
+			[ -e "$ACTIVE" ] && "$FIREWALL" apply >/dev/null 2>&1 || true
+			;;
+		*) "$FIREWALL" remove >/dev/null 2>&1 || true ;;
+	esac
+}
+
+worker_cleanup() {
+	restore_firewall
+	rm -f "$CHILD_FILE" "$AB_OFF"
+	if [ "$(cat "$PID_FILE" 2>/dev/null || true)" = "$$" ]; then
+		rm -f "$PID_FILE"
+	fi
+}
+
+run_worker() {
+	local requested_duration="$1"
+	local restore="$2"
+	local started sequence state kind index
+
+	load_ab_config || exit 1
+	duration="$requested_duration"
+	printf '%s\n' "$restore" >"$RESTORE_FILE"
+	trap worker_cleanup EXIT INT TERM HUP
+
+	started="$(date +%s)"
+	: >"$RUNS_FILE"
+	if [ $((started % 2)) -eq 0 ]; then
+		sequence="off,on,off,on"
+	else
+		sequence="on,off,on,off"
+	fi
+	index=0
+	old_ifs="$IFS"
+	IFS=,
+	for state in $sequence; do
+		set_test_state "$state" || exit 1
+		case "$protocol" in
+			tcp|udp)
+				index=$((index + 1))
+				run_probe "$state" "$protocol" "$duration" "$index"
+				;;
+			both)
+				for kind in tcp udp; do
+					index=$((index + 1))
+					run_probe "$state" "$kind" "$duration" "$index"
+				done
+				;;
+		esac
+	done
+	IFS="$old_ifs"
+	write_results "$started" "$(date +%s)" "$sequence"
+}
+
+show_status() {
+	local pid phase log_tail
+	if is_alive; then
+		pid="$(cat "$PID_FILE")"
+		phase="$(cat "$PHASE_FILE" 2>/dev/null || printf '%s' preparing)"
+		log_tail="$(tail -n 20 "$LOG_FILE" 2>/dev/null || true)"
+		json_init
+		json_add_boolean running 1
+		json_add_int pid "$pid"
+		json_add_string phase "$phase"
+		json_add_string log "$log_tail"
+		json_add_string error ""
+		json_dump
+	elif [ -r "$RESULT_FILE" ]; then
+		cat "$RESULT_FILE"
+	else
+		json_init
+		json_add_boolean running 0
+		json_add_string phase idle
+		json_add_string error ""
+		json_dump
+	fi
+}
+
+start_test() {
+	local requested="${1:-}"
+	local restore pid
+
+	if is_alive; then
+		json_error "an A/B test is already running"
+		return 1
+	fi
+	command -v iperf3 >/dev/null 2>&1 || {
+		json_error "iperf3 is not installed"
+		return 1
+	}
+	[ "$(uci -q get flowfake.main.enabled || true)" = 1 ] &&
+		[ -e "$ACTIVE" ] || {
+		json_error "FlowFake must be enabled and running before an A/B test"
+		return 1
+	}
+	load_ab_config || {
+		json_error "invalid A/B configuration or empty target_host"
+		return 1
+	}
+	validate_selected_protocols || {
+		json_error "selected protocol is disabled or its test port is outside the configured FlowFake ports"
+		return 1
+	}
+	duration="${requested:-$config_duration}"
+	as_uint "$duration" 5 60 || {
+		json_error "duration must be between 5 and 60 seconds"
+		return 1
+	}
+
+	mkdir -p /var/run/flowfake "$RUN_DIR"
+	rm -f "$RESULT_FILE" "$SUMMARY_FILE" "$RUNS_FILE" "$PHASE_FILE"
+	: >"$LOG_FILE"
+	if /usr/sbin/nft list table inet flowfake >/dev/null 2>&1; then
+		restore=apply
+	else
+		restore=remove
+	fi
+	printf '%s\n' "$restore" >"$RESTORE_FILE"
+	"$SELF" _run "$duration" "$restore" >>"$LOG_FILE" 2>&1 &
+	pid=$!
+	printf '%s\n' "$pid" >"$PID_FILE"
+	show_status
+}
+
+stop_test() {
+	local child pid attempt
+	child="$(cat "$CHILD_FILE" 2>/dev/null || true)"
+	pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+	if pid_matches "$child" iperf3; then
+		kill "$child" 2>/dev/null || true
+	else
+		child=
+	fi
+	if pid_matches "$pid" "flowfake-ab _run"; then
+		kill "$pid" 2>/dev/null || true
+	else
+		pid=
+	fi
+	attempt=0
+	while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do
+		attempt=$((attempt + 1))
+		if [ "$attempt" -ge 5 ]; then
+			kill -KILL "$pid" 2>/dev/null || true
+			break
+		fi
+		sleep 1
+	done
+	restore_firewall
+	rm -f "$PID_FILE" "$CHILD_FILE" "$AB_OFF"
+	show_status
+}
+
+case "${1:-status}" in
+	start) start_test "${2:-}" ;;
+	status) show_status ;;
+	stop) stop_test ;;
+	_run) run_worker "${2:-10}" "${3:-remove}" ;;
+	*) json_error "usage: flowfake-ab [start [DURATION]|status|stop]"; exit 1 ;;
+esac

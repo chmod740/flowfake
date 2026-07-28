@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if ! command -v logread >/dev/null 2>&1; then
+	printf '%s\n' "logread is unavailable"
+	exit 0
+fi
+
+logread 2>/dev/null |
+	grep -E 'flowfake(d|-[A-Za-z0-9_-]+)?(\[[0-9]+\])?([[:space:]]|:)' |
+	tail -n 300 || true

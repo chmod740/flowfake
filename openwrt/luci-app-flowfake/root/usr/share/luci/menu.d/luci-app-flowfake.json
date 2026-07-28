@@ -1,0 +1,50 @@
+{
+	"admin/services/flowfake": {
+		"title": "FlowFake",
+		"order": 65,
+		"action": {
+			"type": "alias",
+			"path": "admin/services/flowfake/status"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-flowfake"
+			],
+			"uci": {
+				"flowfake": true
+			}
+		}
+	},
+	"admin/services/flowfake/status": {
+		"title": "状态",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "flowfake/status"
+		}
+	},
+	"admin/services/flowfake/tcp": {
+		"title": "TCP",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "flowfake/tcp"
+		}
+	},
+	"admin/services/flowfake/udp": {
+		"title": "UDP",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "flowfake/udp"
+		}
+	},
+	"admin/services/flowfake/diagnostics": {
+		"title": "诊断 / A-B",
+		"order": 40,
+		"action": {
+			"type": "view",
+			"path": "flowfake/diagnostics"
+		}
+	}
+}

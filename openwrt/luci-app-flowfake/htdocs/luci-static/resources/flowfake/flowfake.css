@@ -1,0 +1,89 @@
+.flowfake-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 0.75rem;
+	margin: 1rem 0;
+}
+
+.flowfake-card {
+	background: var(--background-color-high, #fff);
+	border: 1px solid var(--border-color-medium, #d8d8d8);
+	border-radius: 0.5rem;
+	padding: 0.85rem 1rem;
+	min-width: 0;
+}
+
+.flowfake-card-label {
+	color: var(--text-color-secondary, #666);
+	font-size: 0.85rem;
+	margin-bottom: 0.35rem;
+}
+
+.flowfake-card-value {
+	font-size: 1.15rem;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.flowfake-badge {
+	border-radius: 999px;
+	display: inline-block;
+	font-size: 0.82rem;
+	font-weight: 600;
+	line-height: 1;
+	padding: 0.4rem 0.65rem;
+}
+
+.flowfake-badge-running {
+	background: #e4f7ea;
+	color: #166534;
+}
+
+.flowfake-badge-stopped {
+	background: #fbe7e7;
+	color: #991b1b;
+}
+
+.flowfake-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0.75rem 0 1rem;
+}
+
+.flowfake-output {
+	background: var(--background-color-high, #fff);
+	border: 1px solid var(--border-color-medium, #d8d8d8);
+	border-radius: 0.4rem;
+	box-sizing: border-box;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 0.82rem;
+	line-height: 1.45;
+	margin: 0.5rem 0 1rem;
+	max-height: 28rem;
+	min-height: 5rem;
+	overflow: auto;
+	padding: 0.75rem;
+	white-space: pre-wrap;
+	width: 100%;
+	word-break: break-word;
+}
+
+.flowfake-warning {
+	background: #fff8dd;
+	border-left: 0.25rem solid #d6a600;
+	margin: 0.75rem 0;
+	padding: 0.75rem 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+	.flowfake-badge-running {
+		background: #153c24;
+		color: #9ae6b4;
+	}
+
+	.flowfake-badge-stopped {
+		background: #4a1d1d;
+		color: #feb2b2;
+	}
+}

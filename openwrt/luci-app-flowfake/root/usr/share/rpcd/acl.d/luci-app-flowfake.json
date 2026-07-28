@@ -1,0 +1,49 @@
+{
+	"luci-app-flowfake": {
+		"description": "Grant access to the FlowFake LuCI application",
+		"read": {
+			"uci": [
+				"flowfake"
+			],
+			"file": {
+				"/usr/libexec/flowfake-status": [
+					"exec"
+				],
+				"/usr/libexec/flowfake-logread": [
+					"exec"
+				],
+				"/usr/libexec/flowfake-ab status": [
+					"exec"
+				]
+			}
+		},
+		"write": {
+			"uci": [
+				"flowfake"
+			],
+			"file": {
+				"/etc/init.d/flowfake start": [
+					"exec"
+				],
+				"/etc/init.d/flowfake stop": [
+					"exec"
+				],
+				"/etc/init.d/flowfake restart": [
+					"exec"
+				],
+				"/etc/init.d/flowfake enable": [
+					"exec"
+				],
+				"/etc/init.d/flowfake disable": [
+					"exec"
+				],
+				"/usr/libexec/flowfake-ab start": [
+					"exec"
+				],
+				"/usr/libexec/flowfake-ab stop": [
+					"exec"
+				]
+			}
+		}
+	}
+}

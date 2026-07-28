@@ -1,0 +1,28 @@
+#!/bin/sh
+
+[ "$ACTION" = ifup ] || [ "$ACTION" = ifupdate ] || exit 0
+[ -e /var/run/flowfake/service.active ] || exit 0
+[ "$(uci -q get flowfake.main.enabled 2>/dev/null)" = 1 ] || exit 0
+
+configured="$(uci -q get flowfake.main.interface 2>/dev/null || printf '%s' auto)"
+case "$configured" in
+	''|auto|wan)
+		[ "${INTERFACE:-}" = wan ] || [ "${INTERFACE:-}" = wan6 ] || exit 0
+		;;
+	*)
+		[ "${INTERFACE:-}" = "$configured" ] ||
+			[ "${DEVICE:-}" = "$configured" ] || exit 0
+		;;
+esac
+
+# Let netifd finish updating l3_device before resolving and restarting.
+pending=/var/run/flowfake/iface-reload.pending
+mkdir "$pending" 2>/dev/null || exit 0
+(
+	trap 'rmdir "$pending" 2>/dev/null || true' EXIT INT TERM
+	sleep 2
+	[ -e /var/run/flowfake/service.active ] || exit 0
+	[ "$(uci -q get flowfake.main.enabled 2>/dev/null)" = 1 ] || exit 0
+	/etc/init.d/flowfake reload >/dev/null 2>&1 ||
+		logger -t flowfake "reload failed after interface update"
+) &

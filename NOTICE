@@ -1,0 +1,20 @@
+FlowFake
+Copyright (C) 2026 FlowFake contributors
+
+This project is licensed under the GNU General Public License, version 3 or
+later.
+
+FlowFake is an independent implementation informed by:
+
+  * FakeHTTP, Copyright (C) MikeWang000000 and contributors
+    https://github.com/MikeWang000000/FakeHTTP
+  * FakeSIP, Copyright (C) MikeWang000000 and contributors
+    https://github.com/MikeWang000000/FakeSIP
+
+Those projects are also distributed under GPL-3.0. FlowFake does not contain
+their source files, but preserves attribution because its packet strategy and
+compatibility goals were studied from them.
+
+The third-party Go modules used by this project retain their own copyright and
+license notices. The notices required for the distributed Linux binary are in
+THIRD_PARTY_NOTICES and are installed with the OpenWrt package.

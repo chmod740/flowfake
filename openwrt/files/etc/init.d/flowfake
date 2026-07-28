@@ -1,0 +1,208 @@
+#!/bin/sh /etc/rc.common
+
+START=89
+STOP=11
+USE_PROCD=1
+
+PROG=/usr/sbin/flowfaked
+CONFIG=/var/run/flowfake/config.json
+ACTIVE=/var/run/flowfake/service.active
+FIREWALL=/usr/libexec/flowfake-firewall
+CONFIG_HELPER=/usr/libexec/flowfake-config
+QUEUE_FILE=/proc/net/netfilter/nfnetlink_queue
+START_PENDING=/var/run/flowfake/start.pending
+START_FAILED=/var/run/flowfake/start.failed
+
+is_true() {
+	case "$1" in 1|true) return 0 ;; *) return 1 ;; esac
+}
+
+config_value() {
+	jsonfilter -i "$CONFIG" -e "$1"
+}
+
+queue_in_use() {
+	local queue="$1"
+	awk -v queue="$queue" '$1 == queue { found=1 } END { exit !found }' \
+		"$QUEUE_FILE"
+}
+
+load_expected_queues() {
+	tcp_expected="$(config_value '@.tcp.enabled')"
+	udp_expected="$(config_value '@.udp.enabled')"
+	tcp_queue="$(config_value '@.tcp.queue')"
+	udp_queue="$(config_value '@.udp.queue')"
+}
+
+check_queues_free() {
+	if [ ! -r "$QUEUE_FILE" ]; then
+		/sbin/modprobe nfnetlink_queue >/dev/null 2>&1 || true
+	fi
+	[ -r "$QUEUE_FILE" ] || {
+		logger -t flowfake "NFQUEUE kernel support is unavailable"
+		return 1
+	}
+	if is_true "$tcp_expected" && queue_in_use "$tcp_queue"; then
+		logger -t flowfake "TCP NFQUEUE $tcp_queue is already in use"
+		return 1
+	fi
+	if is_true "$udp_expected" && queue_in_use "$udp_queue"; then
+		logger -t flowfake "UDP NFQUEUE $udp_queue is already in use"
+		return 1
+	fi
+}
+
+pid_owns_queue() {
+	local pid="$1"
+	local queue="$2"
+	local peer inode fd link
+
+	peer="$(awk -v queue="$queue" '$1 == queue { print $2; exit }' \
+		"$QUEUE_FILE" 2>/dev/null)"
+	[ -n "$peer" ] || return 1
+	inode="$(awk -v peer="$peer" '$2 == 12 && $3 == peer { print $10; exit }' \
+		/proc/net/netlink 2>/dev/null)"
+	[ -n "$inode" ] || return 1
+	for fd in "/proc/$pid/fd/"*; do
+		[ -e "$fd" ] || continue
+		link="$(readlink "$fd" 2>/dev/null || true)"
+		[ "$link" = "socket:[$inode]" ] && return 0
+	done
+	return 1
+}
+
+pid_owns_expected_queues() {
+	local pid="$1"
+	[ -r "/proc/$pid/status" ] || return 1
+	if is_true "$tcp_expected" && ! pid_owns_queue "$pid" "$tcp_queue"; then
+		return 1
+	fi
+	if is_true "$udp_expected" && ! pid_owns_queue "$pid" "$udp_queue"; then
+		return 1
+	fi
+	return 0
+}
+
+wait_for_queue_owner() {
+	local attempt response pid
+	attempt=0
+	while [ "$attempt" -lt 10 ]; do
+		response="$(ubus call service list \
+			'{"name":"flowfake","instance":"main"}' 2>/dev/null || true)"
+		pid="$(printf '%s' "$response" |
+			jsonfilter -e '@.flowfake.instances.main.pid' 2>/dev/null || true)"
+		case "$pid" in
+			''|*[!0-9]*) ;;
+			*)
+				if pid_owns_expected_queues "$pid"; then
+					printf '%s' "$pid"
+					return 0
+				fi
+				;;
+		esac
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	return 1
+}
+
+is_enabled() {
+	[ "$(uci -q get flowfake.main.enabled)" = "1" ]
+}
+
+start_service() {
+	mkdir -p /var/run/flowfake
+	rm -f "$START_PENDING" "$START_FAILED"
+	if ! is_enabled; then
+		rm -f "$ACTIVE"
+		"$FIREWALL" remove >/dev/null 2>&1 || true
+		return 0
+	fi
+	: >"$START_FAILED"
+	chmod 0600 "$START_FAILED"
+
+	[ -x "$PROG" ] || {
+		logger -t flowfake "flowfaked is missing or not executable"
+		return 1
+	}
+
+	rmdir /var/run/flowfake/iface-reload.pending 2>/dev/null || true
+	rm -f "$ACTIVE"
+
+	"$CONFIG_HELPER" write "$CONFIG" || return 1
+	"$PROG" -config "$CONFIG" -check || {
+		logger -t flowfake "daemon configuration validation failed"
+		return 1
+	}
+	load_expected_queues || return 1
+	check_queues_free || return 1
+	"$FIREWALL" check || {
+		logger -t flowfake "nftables configuration validation failed"
+		return 1
+	}
+
+	procd_open_instance main
+	procd_set_param command "$PROG" -config "$CONFIG"
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param limits nofile="4096 4096"
+	procd_set_param file /etc/config/flowfake
+	procd_close_instance
+	rm -f "$START_FAILED"
+	: >"$START_PENDING"
+	chmod 0600 "$START_PENDING"
+}
+
+service_started() {
+	local owner
+	if [ -f "$START_FAILED" ]; then
+		rm -f "$START_FAILED"
+		return 1
+	fi
+	[ -f "$START_PENDING" ] || return 0
+	rm -f "$START_PENDING"
+	# rc.common invokes this after procd_close_service(), when procd can
+	# actually spawn the registered instance.
+	load_expected_queues || {
+		procd_kill flowfake main >/dev/null 2>&1 || true
+		return 1
+	}
+	owner="$(wait_for_queue_owner)" || {
+		rm -f "$ACTIVE"
+		"$FIREWALL" remove >/dev/null 2>&1 || true
+		procd_kill flowfake main >/dev/null 2>&1 || true
+		logger -t flowfake "flowfaked did not bind its expected NFQUEUEs"
+		return 1
+	}
+	: >"$ACTIVE"
+	chmod 0600 "$ACTIVE"
+
+	# procd has accepted the daemon instance before queue rules are installed.
+	# All rules use "queue ... bypass", so the short bind window is fail-open.
+	if ! "$FIREWALL" apply; then
+		rm -f "$ACTIVE"
+		"$FIREWALL" remove >/dev/null 2>&1 || true
+		procd_kill flowfake main >/dev/null 2>&1 || true
+		logger -t flowfake "failed to install nftables rules; service left fail-open"
+		return 1
+	fi
+	logger -t flowfake "service ready (pid $owner)"
+}
+
+stop_service() {
+	rmdir /var/run/flowfake/iface-reload.pending 2>/dev/null || true
+	rm -f "$ACTIVE" "$START_PENDING" "$START_FAILED" \
+		/var/run/flowfake/ab.off
+	/usr/libexec/flowfake-ab stop >/dev/null 2>&1 || true
+	"$FIREWALL" remove >/dev/null 2>&1 || true
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger flowfake
+}

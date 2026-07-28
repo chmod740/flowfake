@@ -1,0 +1,12 @@
+#!/bin/sh
+
+# fw4 normally leaves independent tables alone. Re-applying here also repairs
+# the table if another administrator deliberately flushed the whole ruleset.
+[ -e /var/run/flowfake/service.active ] || exit 0
+[ ! -e /var/run/flowfake/ab.off ] || exit 0
+[ "$(uci -q get flowfake.main.enabled 2>/dev/null)" = 1 ] || exit 0
+
+/usr/libexec/flowfake-firewall apply >/dev/null 2>&1 || {
+	logger -t flowfake-firewall "failed to restore rules after firewall reload"
+	exit 1
+}

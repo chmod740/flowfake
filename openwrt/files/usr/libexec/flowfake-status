@@ -1,0 +1,207 @@
+#!/bin/sh
+
+. /usr/share/libubox/jshn.sh
+
+CONFIG=/var/run/flowfake/config.json
+STATE=/var/run/flowfake/firewall.state
+DEFAULT_STATUS=/var/run/flowfake/status.json
+NFT="${NFT:-/usr/sbin/nft}"
+
+config_value() {
+	jsonfilter -i "$CONFIG" -e "$1" 2>/dev/null || true
+}
+
+status_value() {
+	jsonfilter -i "$status_file" -e "$1" 2>/dev/null || true
+}
+
+queue_is_bound() {
+	local queue="$1"
+	[ -n "$queue" ] || return 1
+	[ -r /proc/net/netfilter/nfnetlink_queue ] || return 1
+	awk -v queue="$queue" '$1 == queue { found=1 } END { exit !found }' \
+		/proc/net/netfilter/nfnetlink_queue
+}
+
+safe_counter() {
+	case "$1" in ''|*[!0-9]*) printf '%s' 0 ;; *) printf '%s' "$1" ;; esac
+}
+
+configured=0
+[ "$(uci -q get flowfake.main.enabled 2>/dev/null)" = 1 ] && configured=1
+enabled=0
+if [ -x /etc/init.d/flowfake ] &&
+	/etc/init.d/flowfake enabled >/dev/null 2>&1; then
+	enabled=1
+fi
+
+running=0
+pids="$(pidof flowfaked 2>/dev/null || true)"
+[ -n "$pids" ] && running=1
+pid="${pids%% *}"
+case "$pid" in ''|*[!0-9]*) pid=0 ;; esac
+
+firewall=0
+"$NFT" list table inet flowfake >/dev/null 2>&1 && firewall=1
+
+interface=
+bypass_mark="$(uci -q get flowfake.main.bypass_mark 2>/dev/null || printf '%s' 0xff)"
+tcp_queue="$(uci -q get flowfake.tcp.queue 2>/dev/null || printf '%s' 512)"
+udp_queue="$(uci -q get flowfake.udp.queue 2>/dev/null || printf '%s' 513)"
+status_file="$(uci -q get flowfake.main.status_file 2>/dev/null || printf '%s' "$DEFAULT_STATUS")"
+if [ -r "$CONFIG" ]; then
+	interface="$(config_value '@.interface')"
+	bypass_mark="$(config_value '@.bypass_mark')"
+	tcp_runtime_enabled="$(config_value '@.tcp.enabled')"
+	udp_runtime_enabled="$(config_value '@.udp.enabled')"
+	tcp_queue="$(config_value '@.tcp.queue')"
+	udp_queue="$(config_value '@.udp.queue')"
+	status_file="$(config_value '@.status_file')"
+fi
+[ -n "$status_file" ] || status_file="$DEFAULT_STATUS"
+case "$tcp_queue" in ''|*[!0-9]*) tcp_queue=512 ;; esac
+case "$udp_queue" in ''|*[!0-9]*) udp_queue=513 ;; esac
+status_name=
+case "$status_file" in
+	/var/run/flowfake/*) status_name="${status_file#/var/run/flowfake/}" ;;
+	/tmp/flowfake/*) status_name="${status_file#/tmp/flowfake/}" ;;
+	*) status_file="$DEFAULT_STATUS" ;;
+esac
+case "$status_name" in
+	''|.|..|*/*|*[!A-Za-z0-9_.-]*)
+		status_file="$DEFAULT_STATUS"
+		;;
+esac
+[ "${#status_name}" -le 64 ] || status_file="$DEFAULT_STATUS"
+
+tcp_bound=0
+udp_bound=0
+queue_is_bound "$tcp_queue" && tcp_bound=1
+queue_is_bound "$udp_queue" && udp_bound=1
+
+daemon_status=
+version=
+started_at=
+tcp_queued=0
+tcp_matched=0
+tcp_injected=0
+tcp_errors=0
+udp_queued=0
+udp_matched=0
+udp_injected=0
+udp_errors=0
+if [ -r "$status_file" ]; then
+	daemon_status="$(head -c 65536 "$status_file" 2>/dev/null || true)"
+	version="$(status_value '@.version')"
+	started_at="$(status_value '@.started_at')"
+	tcp_queued="$(status_value '@.protocols.tcp.queued')"
+	tcp_matched="$(status_value '@.protocols.tcp.matched')"
+	tcp_injected="$(status_value '@.protocols.tcp.injected')"
+	tcp_errors="$(status_value '@.protocols.tcp.errors')"
+	udp_queued="$(status_value '@.protocols.udp.queued')"
+	udp_matched="$(status_value '@.protocols.udp.matched')"
+	udp_injected="$(status_value '@.protocols.udp.injected')"
+	udp_errors="$(status_value '@.protocols.udp.errors')"
+fi
+tcp_queued="$(safe_counter "$tcp_queued")"
+tcp_matched="$(safe_counter "$tcp_matched")"
+tcp_injected="$(safe_counter "$tcp_injected")"
+tcp_errors="$(safe_counter "$tcp_errors")"
+udp_queued="$(safe_counter "$udp_queued")"
+udp_matched="$(safe_counter "$udp_matched")"
+udp_injected="$(safe_counter "$udp_injected")"
+udp_errors="$(safe_counter "$udp_errors")"
+
+uptime=0
+if [ "$pid" -gt 0 ] && [ -r "/proc/$pid/stat" ] && [ -r /proc/uptime ]; then
+	start_ticks="$(awk '{ print $22; exit }' "/proc/$pid/stat" 2>/dev/null || true)"
+	system_uptime="$(awk '{ print int($1); exit }' /proc/uptime 2>/dev/null || true)"
+	case "$start_ticks:$system_uptime" in
+		*[!0-9:]*) ;;
+		:) ;;
+		*) uptime=$((system_uptime - start_ticks / 100)) ;;
+	esac
+	[ "$uptime" -ge 0 ] 2>/dev/null || uptime=0
+fi
+
+tcp_enabled=0
+udp_enabled=0
+if [ -r "$CONFIG" ]; then
+	case "$tcp_runtime_enabled" in 1|true) tcp_enabled=1 ;; esac
+	case "$udp_runtime_enabled" in 1|true) udp_enabled=1 ;; esac
+else
+	[ "$(uci -q get flowfake.tcp.enabled 2>/dev/null)" = 1 ] && tcp_enabled=1
+	[ "$(uci -q get flowfake.udp.enabled 2>/dev/null)" = 1 ] && udp_enabled=1
+fi
+tcp_state=disabled
+udp_state=disabled
+if [ "$tcp_enabled" = 1 ]; then
+	tcp_state=waiting
+	[ "$running" = 1 ] && [ "$tcp_bound" = 1 ] && tcp_state=active
+fi
+if [ "$udp_enabled" = 1 ]; then
+	udp_state=waiting
+	[ "$running" = 1 ] && [ "$udp_bound" = 1 ] && udp_state=active
+fi
+
+applied_at=0
+if [ -r "$STATE" ]; then
+	applied_at="$(awk -F= '$1 == "applied_at" { print $2; exit }' "$STATE")"
+fi
+case "$applied_at" in ''|*[!0-9]*) applied_at=0 ;; esac
+
+error=
+if [ "$configured" = 1 ] && [ "$running" = 0 ]; then
+	error="service is enabled but flowfaked is not running"
+elif [ "$configured" = 1 ] && [ "$firewall" = 0 ] &&
+	[ ! -e /var/run/flowfake/ab.off ]; then
+	error="service is enabled but the flowfake nftables table is absent"
+elif [ "$configured" = 1 ] && [ "$tcp_enabled" = 1 ] &&
+	[ "$tcp_bound" = 0 ]; then
+	error="the TCP NFQUEUE is not bound"
+elif [ "$configured" = 1 ] && [ "$udp_enabled" = 1 ] &&
+	[ "$udp_bound" = 0 ]; then
+	error="the UDP NFQUEUE is not bound"
+fi
+
+json_init
+json_add_boolean enabled "$enabled"
+json_add_boolean autostart "$enabled"
+json_add_boolean configured "$configured"
+json_add_boolean running "$running"
+json_add_boolean firewall "$firewall"
+json_add_string interface "$interface"
+json_add_string bypass_mark "$bypass_mark"
+json_add_int tcp_queue "${tcp_queue:-512}"
+json_add_int udp_queue "${udp_queue:-513}"
+json_add_boolean tcp_queue_bound "$tcp_bound"
+json_add_boolean udp_queue_bound "$udp_bound"
+json_add_string pids "$pids"
+json_add_int pid "$pid"
+json_add_int uptime "$uptime"
+json_add_string version "$version"
+json_add_string started_at "$started_at"
+json_add_string status_file "$status_file"
+json_add_string daemon_status "$daemon_status"
+json_add_int applied_at "$applied_at"
+json_add_object tcp
+json_add_boolean enabled "$tcp_enabled"
+json_add_string state "$tcp_state"
+json_add_int queue "$tcp_queue"
+json_add_int queued "$tcp_queued"
+json_add_int matched "$tcp_matched"
+json_add_int injected "$tcp_injected"
+json_add_int errors "$tcp_errors"
+json_close_object
+json_add_object udp
+json_add_boolean enabled "$udp_enabled"
+json_add_string state "$udp_state"
+json_add_int queue "$udp_queue"
+json_add_int queued "$udp_queued"
+json_add_int matched "$udp_matched"
+json_add_int injected "$udp_injected"
+json_add_int errors "$udp_errors"
+json_close_object
+json_add_int updated_at "$(date +%s)"
+json_add_string error "$error"
+json_dump

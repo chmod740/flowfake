@@ -1,0 +1,11 @@
+/bin/
+/dist/
+/build/
+/coverage.out
+.ruff_cache/
+.pytest_cache/
+__pycache__/
+*.ipk
+*.pcap
+*.pcapng
+.DS_Store

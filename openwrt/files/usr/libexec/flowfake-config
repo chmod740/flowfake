@@ -1,0 +1,405 @@
+#!/bin/sh
+# shellcheck disable=SC2154
+
+set -e
+
+. /lib/functions.sh
+. /usr/share/libubox/jshn.sh
+
+DEFAULT_OUTPUT=/var/run/flowfake/config.json
+
+die() {
+	logger -t flowfake-config -- "$*"
+	printf '%s\n' "flowfake-config: $*" >&2
+	exit 1
+}
+
+get_option() {
+	local __dest="$1"
+	local section="$2"
+	local option="$3"
+	local default="$4"
+	config_get "$__dest" "$section" "$option" "$default"
+}
+
+as_bool() {
+	case "$1" in
+		1|true|yes|on) printf '%s' 1 ;;
+		0|false|no|off|'') printf '%s' 0 ;;
+		*) die "invalid boolean value: $1" ;;
+	esac
+}
+
+as_uint() {
+	local value="$1"
+	local minimum="$2"
+	local maximum="$3"
+	local label="$4"
+
+	case "$value" in
+		''|*[!0-9]*) die "$label must be an integer" ;;
+	esac
+	[ "$value" -ge "$minimum" ] && [ "$value" -le "$maximum" ] ||
+		die "$label must be between $minimum and $maximum"
+	printf '%s' "$value"
+}
+
+as_mark() {
+	local value="$1"
+	local decimal
+
+	case "$value" in
+		0x[0-9a-fA-F]*)
+			case "${value#0x}" in ''|*[!0-9a-fA-F]*) die "invalid mark: $value" ;; esac
+			decimal=$((value))
+			;;
+		*[!0-9]*|'') die "invalid mark: $value" ;;
+		*) decimal="$value" ;;
+	esac
+	[ "$decimal" -ge 65536 ] && [ "$decimal" -le 2147483647 ] ||
+		die "mark must be a high, positive 31-bit value"
+	printf '%s' "$decimal"
+}
+
+as_bypass_mark() {
+	local value="$1"
+	local decimal
+
+	case "$value" in
+		0x[0-9a-fA-F]*)
+			case "${value#0x}" in ''|*[!0-9a-fA-F]*) die "invalid bypass_mark: $value" ;; esac
+			decimal=$((value))
+			;;
+		*[!0-9]*|'') die "invalid bypass_mark: $value" ;;
+		*) decimal="$value" ;;
+	esac
+	[ "$decimal" -ge 1 ] && [ "$decimal" -le 4294967295 ] ||
+		die "bypass_mark must be between 1 and 0xffffffff"
+	[ "$decimal" -ne 1 ] ||
+		die "bypass_mark 0x1 is a common transparent-proxy capture mark"
+	printf '%s' "$decimal"
+}
+
+normalize_ports() {
+	local raw value token first last normalized old_ifs
+	raw="$1"
+	if printf '%s' "$raw" | grep -Eq '[0-9][[:space:]]+[0-9]'; then
+		die "whitespace may surround separators, but not split a port number"
+	fi
+	value="$(printf '%s' "$raw" | sed 's/[[:space:]]//g')"
+	case "$value" in
+		'*'|all|ALL) value= ;;
+	esac
+	[ -n "$value" ] || {
+		printf '%s' ""
+		return 0
+	}
+	case "$value" in
+		,*|*,|*,,*) die "invalid empty item in port list" ;;
+	esac
+
+	normalized=
+	old_ifs="$IFS"
+	IFS=,
+	for token in $value; do
+		case "$token" in
+			*-*)
+				first="${token%%-*}"
+				last="${token#*-}"
+				case "$first:$last" in
+					*[!0-9:]*|:|*:*:*) die "invalid port range: $token" ;;
+				esac
+				first="$(as_uint "$first" 1 65535 port)"
+				last="$(as_uint "$last" 1 65535 port)"
+				[ "$first" -le "$last" ] || die "reversed port range: $token"
+				token="$first-$last"
+				;;
+			*)
+				token="$(as_uint "$token" 1 65535 port)"
+				;;
+		esac
+		[ -z "$normalized" ] || normalized="$normalized,"
+		normalized="$normalized$token"
+	done
+	IFS="$old_ifs"
+	printf '%s' "$normalized"
+}
+
+validate_status_file() {
+	local path="$1"
+	local name
+	case "$path" in
+		/var/run/flowfake/*) name="${path#/var/run/flowfake/}" ;;
+		/tmp/flowfake/*) name="${path#/tmp/flowfake/}" ;;
+		*) die "status_file must stay below /var/run/flowfake or /tmp/flowfake" ;;
+	esac
+	case "$name" in
+		''|.|..|*/*|*[!A-Za-z0-9_.-]*)
+			die "status_file must be a safe file directly below its FlowFake runtime directory"
+			;;
+	esac
+	[ "${#name}" -le 64 ] || die "status_file basename is too long"
+}
+
+validate_payload_file() {
+	local type="$1"
+	local path="$2"
+	local label="$3"
+	local name bytes
+
+	if [ -z "$path" ]; then
+		[ "$type" != custom ] || die "$label is required for a custom payload"
+		return 0
+	fi
+	case "$path" in
+		/etc/flowfake/payloads/*) name="${path#/etc/flowfake/payloads/}" ;;
+		*) die "$label must be directly below /etc/flowfake/payloads" ;;
+	esac
+	case "$name" in
+		''|.|..|*/*|*[!A-Za-z0-9_.-]*)
+			die "$label must have a safe basename"
+			;;
+	esac
+	[ "${#name}" -le 64 ] || die "$label basename is too long"
+	[ ! -L "$path" ] || die "$label must not be a symbolic link"
+	[ -f "$path" ] || die "$label does not exist or is not a regular file"
+	bytes="$(wc -c <"$path" | sed 's/[[:space:]]//g')"
+	case "$bytes" in ''|*[!0-9]*) die "cannot determine $label size" ;; esac
+	[ "$bytes" -ge 1 ] && [ "$bytes" -le 1200 ] ||
+		die "$label must contain 1..1200 bytes"
+}
+
+random_decoy_tag() {
+	local digits="$1"
+	local fallback="$2"
+	local uuid hex value
+
+	uuid="$(cat /proc/sys/kernel/random/uuid 2>/dev/null || true)"
+	hex="$(printf '%s' "$uuid" | tr -d '-' | cut -c "1-$digits")"
+	case "$hex" in
+		''|*[!0-9a-fA-F]*) value="$fallback" ;;
+		*) value="$(printf '%d' "0x$hex")" ;;
+	esac
+	[ "$value" -ne 0 ] || value="$fallback"
+	printf '%s' "$value"
+}
+
+generate_decoy_tags() {
+	# IPv4 Identification is 16 bits; the IPv6 flow label is 20 bits.
+	# kernel.random.uuid is present on supported OpenWrt kernels and avoids
+	# adding coreutils solely for od/hexdump.
+	decoy_tag_v4="$(random_decoy_tag 4 1)"
+	decoy_tag_v6="$(random_decoy_tag 5 1)"
+}
+
+resolve_interface() {
+	local configured="$1"
+	local logical response device
+
+	case "$configured" in
+		''|auto) logical=wan ;;
+		*[!A-Za-z0-9_.:@-]*) die "invalid interface name: $configured" ;;
+		*) logical="$configured" ;;
+	esac
+
+	response="$(ubus call "network.interface.$logical" status 2>/dev/null || true)"
+	if [ -n "$response" ]; then
+		device="$(printf '%s' "$response" |
+			jsonfilter -e '@.l3_device' 2>/dev/null || true)"
+		[ -n "$device" ] || device="$(printf '%s' "$response" |
+			jsonfilter -e '@.device' 2>/dev/null || true)"
+	else
+		device=
+	fi
+
+	if [ -z "$device" ]; then
+		device="$(uci -q get "network.$logical.device" 2>/dev/null || true)"
+	fi
+	if [ -z "$device" ] && [ "$configured" != auto ] &&
+		[ -n "$configured" ] && [ -e "/sys/class/net/$configured" ]; then
+		device="$configured"
+	fi
+	[ -n "$device" ] || die "unable to resolve the WAN device"
+	case "$device" in
+		*[!A-Za-z0-9_.:@-]*) die "resolved device has unsafe characters: $device" ;;
+	esac
+	[ -e "/sys/class/net/$device" ] ||
+		die "resolved WAN device does not exist: $device"
+	printf '%s' "$device"
+}
+
+load_values() {
+	config_load flowfake
+
+	get_option main_enabled main enabled 0
+	get_option main_interface main interface auto
+	get_option main_ipv6 main ipv6 0
+	get_option main_mark main mark 0x40000000
+	get_option main_bypass_mark main bypass_mark 0xff
+	get_option main_status_file main status_file /var/run/flowfake/status.json
+	get_option main_log_level main log_level info
+
+	get_option tcp_enabled tcp enabled 1
+	get_option tcp_inbound tcp inbound 0
+	get_option tcp_outbound tcp outbound 1
+	get_option tcp_ports tcp ports 80,443
+	get_option tcp_ttl tcp ttl 3
+	get_option tcp_dynamic_ttl tcp dynamic_ttl 0
+	get_option tcp_dynamic_percent tcp dynamic_percent 50
+	get_option tcp_repeat tcp repeat 2
+	get_option tcp_queue tcp queue 512
+	get_option tcp_packet_limit tcp packet_limit 1
+	get_option tcp_strip_tfo tcp strip_tfo 1
+	get_option tcp_payload_type tcp payload_type http
+	get_option tcp_hostname tcp hostname www.speedtest.net
+	get_option tcp_payload_file tcp payload_file ''
+
+	get_option udp_enabled udp enabled 0
+	get_option udp_inbound udp inbound 0
+	get_option udp_outbound udp outbound 1
+	get_option udp_ports udp ports 443,3478,5004,5060,19302-19309
+	get_option udp_ttl udp ttl 3
+	get_option udp_dynamic_ttl udp dynamic_ttl 0
+	get_option udp_dynamic_percent udp dynamic_percent 50
+	get_option udp_repeat udp repeat 2
+	get_option udp_queue udp queue 513
+	get_option udp_packet_limit udp packet_limit 5
+	get_option udp_payload_type udp payload_type sip
+	get_option udp_sip_uri udp sip_uri sip:speedtest@example.net
+	get_option udp_payload_file udp payload_file ''
+}
+
+validate_values() {
+	main_enabled="$(as_bool "$main_enabled")"
+	main_ipv6="$(as_bool "$main_ipv6")"
+	main_mark="$(as_mark "$main_mark")"
+	main_bypass_mark="$(as_bypass_mark "$main_bypass_mark")"
+	[ "$main_mark" != "$main_bypass_mark" ] ||
+		die "bypass_mark must differ from mark"
+	validate_status_file "$main_status_file"
+	case "$main_log_level" in debug|info|warn|error) ;; *) die "invalid log_level" ;; esac
+	main_interface="$(resolve_interface "$main_interface")"
+
+	tcp_enabled="$(as_bool "$tcp_enabled")"
+	tcp_inbound="$(as_bool "$tcp_inbound")"
+	tcp_outbound="$(as_bool "$tcp_outbound")"
+	tcp_ports="$(normalize_ports "$tcp_ports")"
+	tcp_ttl="$(as_uint "$tcp_ttl" 1 255 tcp.ttl)"
+	tcp_dynamic_ttl="$(as_bool "$tcp_dynamic_ttl")"
+	tcp_dynamic_percent="$(as_uint "$tcp_dynamic_percent" 1 100 tcp.dynamic_percent)"
+	tcp_repeat="$(as_uint "$tcp_repeat" 1 10 tcp.repeat)"
+	tcp_queue="$(as_uint "$tcp_queue" 1 65535 tcp.queue)"
+	tcp_packet_limit="$(as_uint "$tcp_packet_limit" 1 64 tcp.packet_limit)"
+	tcp_strip_tfo="$(as_bool "$tcp_strip_tfo")"
+	case "$tcp_payload_type" in http|tls|custom) ;; *) die "invalid tcp.payload_type" ;; esac
+	validate_payload_file "$tcp_payload_type" "$tcp_payload_file" tcp.payload_file
+
+	udp_enabled="$(as_bool "$udp_enabled")"
+	udp_inbound="$(as_bool "$udp_inbound")"
+	udp_outbound="$(as_bool "$udp_outbound")"
+	udp_ports="$(normalize_ports "$udp_ports")"
+	udp_ttl="$(as_uint "$udp_ttl" 1 255 udp.ttl)"
+	udp_dynamic_ttl="$(as_bool "$udp_dynamic_ttl")"
+	udp_dynamic_percent="$(as_uint "$udp_dynamic_percent" 1 100 udp.dynamic_percent)"
+	udp_repeat="$(as_uint "$udp_repeat" 1 10 udp.repeat)"
+	udp_queue="$(as_uint "$udp_queue" 1 65535 udp.queue)"
+	udp_packet_limit="$(as_uint "$udp_packet_limit" 1 64 udp.packet_limit)"
+	case "$udp_payload_type" in sip|custom) ;; *) die "invalid udp.payload_type" ;; esac
+	validate_payload_file "$udp_payload_type" "$udp_payload_file" udp.payload_file
+
+	[ "$udp_inbound" = 0 ] ||
+		die "udp.inbound=1 is unsupported: low-TTL decoys are LAN-to-WAN only"
+	[ "$tcp_enabled" = 1 ] || [ "$udp_enabled" = 1 ] ||
+		die "at least one of tcp.enabled or udp.enabled must be 1"
+	if [ "$tcp_enabled" = 1 ] && [ "$udp_enabled" = 1 ] &&
+		[ "$tcp_queue" = "$udp_queue" ]; then
+		die "tcp.queue and udp.queue must differ"
+	fi
+}
+
+emit_json() {
+	json_init
+	json_add_string interface "$main_interface"
+	json_add_boolean ipv6 "$main_ipv6"
+	json_add_int mark "$main_mark"
+	json_add_int bypass_mark "$main_bypass_mark"
+	json_add_int decoy_tag_v4 "$decoy_tag_v4"
+	json_add_int decoy_tag_v6 "$decoy_tag_v6"
+	json_add_string status_file "$main_status_file"
+	json_add_string log_level "$main_log_level"
+
+	json_add_object tcp
+	json_add_boolean enabled "$tcp_enabled"
+	json_add_boolean inbound "$tcp_inbound"
+	json_add_boolean outbound "$tcp_outbound"
+	json_add_string ports "$tcp_ports"
+	json_add_int ttl "$tcp_ttl"
+	json_add_boolean dynamic_ttl "$tcp_dynamic_ttl"
+	json_add_int dynamic_percent "$tcp_dynamic_percent"
+	json_add_int repeat "$tcp_repeat"
+	json_add_int queue "$tcp_queue"
+	json_add_int packet_limit "$tcp_packet_limit"
+	json_add_boolean strip_tfo "$tcp_strip_tfo"
+	json_add_string payload_type "$tcp_payload_type"
+	json_add_string hostname "$tcp_hostname"
+	json_add_string payload_file "$tcp_payload_file"
+	json_close_object
+
+	json_add_object udp
+	json_add_boolean enabled "$udp_enabled"
+	json_add_boolean inbound "$udp_inbound"
+	json_add_boolean outbound "$udp_outbound"
+	json_add_string ports "$udp_ports"
+	json_add_int ttl "$udp_ttl"
+	json_add_boolean dynamic_ttl "$udp_dynamic_ttl"
+	json_add_int dynamic_percent "$udp_dynamic_percent"
+	json_add_int repeat "$udp_repeat"
+	json_add_int queue "$udp_queue"
+	json_add_int packet_limit "$udp_packet_limit"
+	json_add_string payload_type "$udp_payload_type"
+	json_add_string sip_uri "$udp_sip_uri"
+	json_add_string payload_file "$udp_payload_file"
+	json_close_object
+
+	json_dump
+}
+
+write_config() {
+	local output="${1:-$DEFAULT_OUTPUT}"
+	local directory temporary
+
+	case "$output" in
+		/*) ;;
+		*) die "output path must be absolute" ;;
+	esac
+	directory="${output%/*}"
+	mkdir -p "$directory"
+	temporary="$(mktemp "$directory/.flowfake-config.XXXXXX")" ||
+		die "cannot create temporary config"
+	trap 'rm -f "$temporary"' EXIT INT TERM
+	umask 077
+	emit_json >"$temporary"
+	chmod 0600 "$temporary"
+	mv -f "$temporary" "$output"
+	trap - EXIT INT TERM
+}
+
+load_values
+validate_values
+
+case "${1:-show}" in
+	show)
+		generate_decoy_tags
+		emit_json
+		;;
+	write)
+		generate_decoy_tags
+		write_config "${2:-$DEFAULT_OUTPUT}"
+		;;
+	interface)
+		printf '%s\n' "$main_interface"
+		;;
+	*)
+		die "usage: flowfake-config [show|write [PATH]|interface]"
+		;;
+esac
