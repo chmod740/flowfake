@@ -9,7 +9,7 @@ function installStylesheet() {
 
 	document.head.appendChild(E('link', {
 		'rel': 'stylesheet',
-		'href': L.resource('flowfake/flowfake.css') + '?v=3',
+		'href': L.resource('flowfake/flowfake.css') + '?v=0.2.0',
 		'data-flowfake-styles': '1'
 	}));
 }

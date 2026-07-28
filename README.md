@@ -18,6 +18,15 @@ FlowFake 参考
 > 不存在特定分类策略。只应在自己管理或已获授权的网络中使用。项目安装后
 > 默认关闭。
 
+## v0.2.0 更新
+
+- 重新设计 LuCI 控制中心：核心服务、TCP、UDP、系统集成状态集中展示。
+- TCP/UDP 参数按“常用、负载、高级”分组，窄屏自动调整为单列页面。
+- 服务按钮根据实时状态禁用并显示忙碌状态，避免重复发送启动或停止命令。
+- A/B 页面先展示测试参数，增加启动确认、结构化结果和原始 JSON 详情。
+- 使用主题语义色和局部作用域样式，兼容 LuCI Bootstrap 与 Argon 深色主题。
+- 新增 PassWall 旁路说明和 LuCI CSS 打包门禁。
+
 ## 功能
 
 | 协议 | 触发点 | 可用伪装负载 |
@@ -31,7 +40,7 @@ FlowFake 参考
 - 支持固定 TTL 和基于回包跳数估计的动态 TTL。
 - 每次启动生成随机 IPv4 ID / IPv6 flow-label，仅过滤精确引用该标记的
   ICMP 错误，不做全局 ICMP drop。
-- 使用独立 `table inet flowfake`，不会 flush fw4、Passwall 或 Wifidog。
+- 使用独立 `table inet flowfake`，不会 flush fw4、PassWall 或 Wifidog。
 - NFQUEUE listener 不可用时，`queue ... bypass` 保持流量 fail-open。
 - 提供 LuCI 状态、TCP、UDP、诊断/A-B 四个页面。
 
@@ -63,10 +72,22 @@ flowchart LR
 - 守护进程为纯 Go 静态二进制，不依赖 `libnetfilter_queue` 用户态库。
 - 内核需要 `kmod-nfnetlink-queue` 与 `kmod-nft-queue`。
 
+### PassWall
+
+FlowFake 默认使用内部 mark `0x40000000` 识别自己构造的报文，并在最早的
+OUTPUT hook 将其设为 `notrack` 后转换为旁路 mark `0xff`。这与 PassWall
+nftables 模式常用的精确 `meta mark 0xff return` 规则兼容；PassWall 使用
+其他旁路值时，应同步调整 `flowfake.main.bypass_mark`。
+
+两者共存不等于所有代理流量都会触发 FlowFake。直连流量按原始端口匹配；
+经 PassWall 代理后，FlowFake 在 WAN 侧看到的是代理节点的外层连接，只有
+外层协议和端口也落入 FlowFake 范围时才会注入。PassWall 主动阻断的 QUIC
+或已经转换为其他端口的代理连接不会进入相应 FlowFake 规则。
+
 ## 从 Release 安装
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 BASE="https://github.com/chmod740/flowfake/releases/download/v${VERSION}"
 
 wget "${BASE}/flowfake_${VERSION}_x86_64.ipk"
@@ -77,6 +98,11 @@ opkg update
 opkg install kmod-nfnetlink-queue kmod-nft-queue
 opkg install "./flowfake_${VERSION}_x86_64.ipk"
 ```
+
+从 v0.1.0 升级时，先备份 `/etc/config/flowfake`，再安装 v0.2.0 IPK。
+该文件是 conffile，正常升级会保留现有配置。升级过程会停止旧服务，新包
+不会自动恢复正在运行的注入；请在维护窗口核对 `main.enabled` 后显式执行
+`/etc/init.d/flowfake restart`，并检查状态、队列和防火墙规则。
 
 安装后访问 LuCI：
 
@@ -139,7 +165,7 @@ TTL、缩小端口范围或关闭对应协议。
 go test -race ./...
 go vet ./...
 
-VERSION=0.1.0 \
+VERSION=0.2.0 \
 OPENWRT_ARCH=x86_64 \
 ./scripts/package-openwrt.sh
 ```
@@ -147,14 +173,14 @@ OPENWRT_ARCH=x86_64 \
 输出位于 `dist/openwrt/`：
 
 ```text
-flowfake_0.1.0_x86_64.ipk
-flowfake_0.1.0_x86_64.ipk.sha256
+flowfake_0.2.0_x86_64.ipk
+flowfake_0.2.0_x86_64.ipk.sha256
 ```
 
 其他架构示例：
 
 ```sh
-VERSION=0.1.0 OPENWRT_ARCH=aarch64_generic ./scripts/package-openwrt.sh
+VERSION=0.2.0 OPENWRT_ARCH=aarch64_generic ./scripts/package-openwrt.sh
 ```
 
 ## 测试
@@ -219,7 +245,7 @@ nft list table inet flowfake
 
 ```sh
 FLOWFAKE_HOST=root@192.168.1.1 \
-./scripts/deploy-openwrt.sh --package dist/openwrt/flowfake_0.1.0_x86_64.ipk
+./scripts/deploy-openwrt.sh --package dist/openwrt/flowfake_0.2.0_x86_64.ipk
 
 FLOWFAKE_HOST=root@192.168.1.1 \
 ./scripts/rollback-openwrt.sh

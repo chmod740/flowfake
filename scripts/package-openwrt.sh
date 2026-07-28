@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(unset CDPATH; cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-0.2.0}"
 OPENWRT_ARCH="${OPENWRT_ARCH:-x86_64}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist/openwrt}"
 COMMIT="${COMMIT:-$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || printf unknown)}"

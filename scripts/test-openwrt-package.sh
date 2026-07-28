@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(unset CDPATH; cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-0.2.0}"
 OPENWRT_ARCH="${OPENWRT_ARCH:-x86_64}"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/flowfake-ipk-test.XXXXXX")"
 
@@ -84,6 +84,7 @@ done
 [[ -d "$WORK_DIR/etc/flowfake/payloads" ]]
 
 grep -q '^Architecture: '"$OPENWRT_ARCH"'$' "$WORK_DIR/control/control"
+grep -q '^Version: '"$VERSION"'$' "$WORK_DIR/control/control"
 grep -q 'kmod-nfnetlink-queue' "$WORK_DIR/control/control"
 grep -q 'kmod-nft-queue' "$WORK_DIR/control/control"
 file "$WORK_DIR/usr/sbin/flowfaked" | grep -q 'statically linked'

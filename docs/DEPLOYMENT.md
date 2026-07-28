@@ -25,7 +25,7 @@ queue 512 和 513 默认分别属于 FlowFake TCP、UDP。已有监听器或 nft
 ## 2. 下载和校验
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 BASE="https://github.com/chmod740/flowfake/releases/download/v${VERSION}"
 
 wget "${BASE}/flowfake_${VERSION}_x86_64.ipk"
@@ -112,7 +112,7 @@ NTP 等基础设施端口加入范围。UDP 入站模式会被配置校验拒绝
 ```sh
 ./scripts/deploy-openwrt.sh \
   --host root@192.168.1.1 \
-  --package dist/openwrt/flowfake_0.1.0_x86_64.ipk
+  --package dist/openwrt/flowfake_0.2.0_x86_64.ipk
 ```
 
 先不要传 `--enable`；完成关闭态检查后，再在维护窗口显式启用。使用
