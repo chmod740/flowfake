@@ -17,7 +17,7 @@ function installStylesheet() {
 
 	document.head.appendChild(E('link', {
 		'rel': 'stylesheet',
-		'href': L.resource('flowfake/flowfake.css') + '?v=0.2.0',
+		'href': L.resource('flowfake/flowfake.css') + '?v=0.3.0',
 		'data-flowfake-styles': '1'
 	}));
 }
@@ -26,7 +26,7 @@ function clippedText(value) {
 	var text = String(value == null ? '' : value);
 
 	if (text.length > MAX_OUTPUT)
-		return _('（输出过长，仅显示最后 128 KiB）') + '\n' + text.slice(-MAX_OUTPUT);
+		return _('(Output truncated; showing the last 128 KiB only)') + '\n' + text.slice(-MAX_OUTPUT);
 
 	return text;
 }
@@ -40,13 +40,13 @@ function parseResult(result) {
 		return {
 			data: {
 				running: false,
-				error: _('A/B helper 未返回结果')
+				error: _('A/B helper returned no result')
 			},
-			raw: _('A/B helper 未返回结果')
+			raw: _('A/B helper returned no result')
 		};
 
 	raw = clippedText(result.stdout || result.stderr || '').trim();
-	fallback = result.code === 0 ? _('暂无测试结果') : _('A/B helper 执行失败');
+	fallback = result.code === 0 ? _('No test results available') : _('A/B helper failed');
 	if (!raw)
 		raw = fallback;
 
@@ -70,7 +70,7 @@ function parseResult(result) {
 	return {
 		data: {
 			running: false,
-			error: _('A/B helper 必须返回 JSON 对象')
+			error: _('A/B helper must return a JSON object')
 		},
 		raw: raw
 	};
@@ -85,21 +85,21 @@ function displayValue(value, suffix) {
 
 function phaseMeta(data) {
 	if (data && data.error)
-		return { label: _('异常'), tone: 'stopped' };
+		return { label: _('Error'), tone: 'stopped' };
 	if (data && data.running) {
 		switch (String(data.phase || '').toLowerCase()) {
 		case 'off':
-			return { label: _('基线测试中'), tone: 'warning' };
+			return { label: _('Baseline test running'), tone: 'warning' };
 		case 'on':
-			return { label: _('启用测试中'), tone: 'running' };
+			return { label: _('Enabled-state test running'), tone: 'running' };
 		default:
-			return { label: _('准备中'), tone: 'warning' };
+			return { label: _('Preparing'), tone: 'warning' };
 		}
 	}
 	if (data && data.summary)
-		return { label: _('测试完成'), tone: 'running' };
+		return { label: _('Test complete'), tone: 'running' };
 
-	return { label: _('空闲'), tone: 'muted' };
+	return { label: _('Idle'), tone: 'muted' };
 }
 
 function statusBadge(meta) {
@@ -122,23 +122,24 @@ function summaryCard(protocol, values) {
 	return E('article', { 'class': 'flowfake-card' + tone }, [
 		E('div', { 'class': 'flowfake-card-head' }, [
 			E('div', { 'class': 'flowfake-card-title' }, [
-				E('div', { 'class': 'flowfake-card-eyebrow' }, _('吞吐对比')),
+				E('div', { 'class': 'flowfake-card-eyebrow' }, _('Throughput comparison')),
 				E('h3', {}, protocol.toUpperCase()),
-				E('div', { 'class': 'flowfake-card-subtitle' }, _('单位：Mbit/s'))
+				E('div', { 'class': 'flowfake-card-subtitle' }, _('Unit: Mbit/s'))
 			])
 		]),
 		E('div', { 'class': 'flowfake-metrics' }, [
 			E('div', { 'class': 'flowfake-metric' }, [
-				E('span', { 'class': 'flowfake-metric-label' }, _('关闭时')),
+				E('span', { 'class': 'flowfake-metric-label' }, _('Off')),
 				E('span', { 'class': 'flowfake-metric-value' }, displayValue(off))
 			]),
 			E('div', { 'class': 'flowfake-metric' }, [
-				E('span', { 'class': 'flowfake-metric-label' }, _('开启时')),
+				E('span', { 'class': 'flowfake-metric-label' }, _('On')),
 				E('span', { 'class': 'flowfake-metric-value' }, displayValue(on))
 			])
 		]),
 		E('div', { 'class': 'flowfake-card-foot' }, [
-			_('变化：'),
+			_('Change:'),
+			' ',
 			E('strong', {}, displayValue(delta, '%'))
 		])
 	]);
@@ -151,18 +152,18 @@ function runTable(runs) {
 	return E('div', { 'class': 'flowfake-table-wrap' }, [
 		E('table', { 'class': 'table flowfake-table' }, [
 			E('thead', {}, E('tr', {}, [
-				E('th', {}, _('阶段')),
-				E('th', {}, _('协议')),
-				E('th', {}, _('结果')),
-				E('th', {}, _('吞吐')),
-				E('th', {}, _('丢包')),
-				E('th', {}, _('错误'))
+				E('th', {}, _('Stage')),
+				E('th', {}, _('Protocol')),
+				E('th', {}, _('Result')),
+				E('th', {}, _('Throughput')),
+				E('th', {}, _('Packet loss')),
+				E('th', {}, _('Error'))
 			])),
 			E('tbody', {}, runs.map(function(run) {
 				return E('tr', {}, [
-					E('td', {}, run.state === 'on' ? _('开启') : _('关闭')),
+					E('td', {}, run.state === 'on' ? _('On') : _('Off')),
 					E('td', {}, String(run.protocol || '—').toUpperCase()),
-					E('td', {}, run.ok ? _('成功') : _('失败')),
+					E('td', {}, run.ok ? _('Succeeded') : _('Failed')),
 					E('td', {}, displayValue(run.mbps, ' Mbit/s')),
 					E('td', {}, displayValue(run.loss_percent, '%')),
 					E('td', {}, displayValue(run.error))
@@ -183,8 +184,8 @@ function renderResult(result) {
 	var children = [
 		E('div', { 'class': 'flowfake-panel-header' }, [
 			E('div', {}, [
-				E('div', { 'class': 'flowfake-panel-kicker' }, _('实时状态与测量数据')),
-				E('h3', {}, _('A/B 测试结果'))
+				E('div', { 'class': 'flowfake-panel-kicker' }, _('Live status and measurements')),
+				E('h3', {}, _('A/B test results'))
 			]),
 			statusBadge(meta)
 		])
@@ -196,11 +197,13 @@ function renderResult(result) {
 	if (data.running)
 		children.push(E('div', { 'class': 'flowfake-result-meta' }, [
 			E('span', {}, [
-				E('strong', {}, _('当前阶段：')),
+				E('strong', {}, _('Current phase:')),
+				' ',
 				meta.label
 			]),
 			E('span', {}, [
-				E('strong', {}, _('进程 PID：')),
+				E('strong', {}, _('Process PID:')),
+				' ',
 				displayValue(data.pid)
 			])
 		]));
@@ -216,11 +219,13 @@ function renderResult(result) {
 				summaryCards),
 			E('div', { 'class': 'flowfake-result-meta' }, [
 				E('span', {}, [
-					E('strong', {}, _('目标：')),
+					E('strong', {}, _('Target:')),
+					' ',
 					displayValue(data.target)
 				]),
 				E('span', {}, [
-					E('strong', {}, _('测试顺序：')),
+					E('strong', {}, _('Test sequence:')),
+					' ',
 					displayValue(data.sequence)
 				])
 			])
@@ -233,7 +238,7 @@ function renderResult(result) {
 		children.push(E('pre', { 'class': 'flowfake-output' }, clippedText(data.log)));
 
 	children.push(E('details', { 'class': 'flowfake-details' }, [
-		E('summary', {}, _('查看原始 JSON')),
+		E('summary', {}, _('View raw JSON')),
 		E('pre', { 'class': 'flowfake-output' }, result.raw)
 	]));
 
@@ -245,7 +250,7 @@ return view.extend({
 		return L.resolveDefault(fs.exec(AB_HELPER, [ 'status' ]), {
 			code: 127,
 			stdout: '',
-			stderr: _('无法执行 A/B helper')
+			stderr: _('Unable to execute A/B helper')
 		}).then(parseResult);
 	},
 
@@ -298,11 +303,11 @@ return view.extend({
 
 			ui.addNotification(null,
 				E('p', {}, action === 'start'
-					? _('A/B 测试已启动')
-					: _('A/B 测试已停止')), 'info');
+					? _('A/B test started')
+					: _('A/B test stopped')), 'info');
 			return result;
 		}, this)).catch(function(error) {
-			ui.addNotification(_('A/B 操作失败'),
+			ui.addNotification(_('A/B action failed'),
 				E('p', {}, String(error.message || error)), 'error');
 		}).then(function() {
 			if (button) {
@@ -314,19 +319,19 @@ return view.extend({
 
 	handleABAction: function(action) {
 		if (AB_ACTIONS.indexOf(action) === -1)
-			return Promise.reject(new Error(_('不允许的 A/B 操作')));
+			return Promise.reject(new Error(_('A/B action not allowed')));
 		if (action === 'status')
 			return this.refreshResult();
 
 		if (action === 'start') {
-			ui.showModal(_('确认开始 A/B 测试'), [
-				E('p', {}, _('测试会在关闭与开启 FlowFake 的状态间切换，并持续占用测试带宽。请确认参数已保存应用，且当前没有关键连接。')),
+			ui.showModal(_('Confirm A/B test'), [
+				E('p', {}, _('The test switches FlowFake off and on and continuously consumes test bandwidth. Ensure the settings are saved and applied, and no critical connections are active.')),
 				E('div', { 'class': 'right' }, [
 					E('button', {
 						'type': 'button',
 						'class': 'btn cbi-button',
 						'click': ui.hideModal
-					}, _('取消')),
+					}, _('Cancel')),
 					' ',
 					E('button', {
 						'type': 'button',
@@ -335,7 +340,7 @@ return view.extend({
 							ui.hideModal();
 							return this.runABAction(action);
 						}, this)
-					}, _('确认开始'))
+					}, _('Start test'))
 				])
 			]);
 			return;
@@ -351,46 +356,46 @@ return view.extend({
 
 		installStylesheet();
 
-		m = new form.Map('flowfake', _('A/B 参数'),
-			_('使用相同目标和参数依次测量关闭与开启 FlowFake 的结果；测试 helper 仅读取下列 UCI 配置，不执行页面输入的 shell 命令。'));
+		m = new form.Map('flowfake', _('A/B settings'),
+			_('Measures FlowFake-off and FlowFake-on results sequentially with the same target and settings. The test helper only reads the UCI options below and never executes shell commands entered on this page.'));
 
-		s = m.section(form.NamedSection, 'ab', 'ab', _('测试参数'));
+		s = m.section(form.NamedSection, 'ab', 'ab', _('Test settings'));
 		s.anonymous = true;
 		s.addremove = false;
 
-		o = s.option(form.ListValue, 'protocol', _('测试协议'));
+		o = s.option(form.ListValue, 'protocol', _('Test protocol'));
 		o.value('tcp', 'TCP');
 		o.value('udp', 'UDP');
-		o.value('both', _('TCP 与 UDP'));
+		o.value('both', _('TCP and UDP'));
 		o.default = 'both';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'target_host', _('目标主机'),
-			_('填写受控测试服务器的主机名或 IP 地址。'));
+		o = s.option(form.Value, 'target_host', _('Target host'),
+			_('Enter the hostname or IP address of a controlled test server.'));
 		o.placeholder = '198.51.100.10';
 		o.datatype = 'host';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'tcp_port', _('TCP 测试端口'));
+		o = s.option(form.Value, 'tcp_port', _('TCP test port'));
 		o.default = '5201';
 		o.datatype = 'port';
 		o.depends('protocol', 'tcp');
 		o.depends('protocol', 'both');
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'udp_port', _('UDP 测试端口'));
+		o = s.option(form.Value, 'udp_port', _('UDP test port'));
 		o.default = '5201';
 		o.datatype = 'port';
 		o.depends('protocol', 'udp');
 		o.depends('protocol', 'both');
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'duration', _('每阶段时长（秒）'));
+		o = s.option(form.Value, 'duration', _('Duration per phase (seconds)'));
 		o.default = '10';
 		o.datatype = 'range(5,60)';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'parallel', _('并发流数'));
+		o = s.option(form.Value, 'parallel', _('Parallel streams'));
 		o.default = '1';
 		o.datatype = 'range(1,8)';
 		o.rmempty = false;
@@ -405,12 +410,12 @@ return view.extend({
 					E('div', { 'class': 'flowfake-hero-main' }, [
 						E('div', { 'class': 'flowfake-hero-mark' }, 'A/B'),
 						E('div', { 'class': 'flowfake-hero-copy' }, [
-							E('h2', {}, _('诊断与 A/B 测试')),
-							E('p', {}, _('用交替样本比较 FlowFake 关闭与开启时的 TCP、UDP 吞吐表现。'))
+							E('h2', {}, _('Diagnostics and A/B Testing')),
+							E('p', {}, _('Compare TCP and UDP throughput with alternating samples while FlowFake is off and on.'))
 						])
 					]),
 					E('div', { 'class': 'flowfake-hero-tags' }, [
-						E('span', { 'class': 'flowfake-chip flowfake-chip-accent' }, _('受控测量')),
+						E('span', { 'class': 'flowfake-chip flowfake-chip-accent' }, _('Controlled measurement')),
 						E('span', { 'class': 'flowfake-chip' }, _('iperf3'))
 					])
 				]),
@@ -418,15 +423,15 @@ return view.extend({
 				E('div', { 'class': 'flowfake-notice flowfake-notice-warning' }, [
 					E('span', { 'class': 'flowfake-notice-icon' }, '!'),
 					E('div', {}, [
-						E('strong', {}, _('测试前请先保存并应用参数。')),
+						E('strong', {}, _('Save and apply the settings before testing.')),
 						' ',
-						_('A/B helper 会短暂停止和启动 FlowFake；生产环境运行时请确认不会影响关键连接。')
+						_('The A/B helper briefly stops and starts FlowFake. In production, ensure this will not disrupt critical connections.')
 					])
 				]),
 				E('div', { 'class': 'flowfake-toolbar' }, [
 					E('div', { 'class': 'flowfake-toolbar-groups' }, [
 						E('div', { 'class': 'flowfake-action-group' }, [
-							E('span', { 'class': 'flowfake-action-label' }, _('测试控制')),
+							E('span', { 'class': 'flowfake-action-label' }, _('Test controls')),
 							E('button', {
 								'id': 'flowfake-ab-start',
 								'type': 'button',
@@ -435,7 +440,7 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleABAction('start');
 								}, this)
-							}, _('开始 A/B 测试')),
+							}, _('Start A/B test')),
 							E('button', {
 								'id': 'flowfake-ab-stop',
 								'type': 'button',
@@ -444,14 +449,14 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleABAction('stop');
 								}, this)
-							}, _('停止测试'))
+							}, _('Stop test'))
 						])
 					]),
 					E('button', {
 						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action flowfake-button',
 						'click': ui.createHandlerFn(this, 'handleABAction', 'status')
-					}, _('刷新结果'))
+					}, _('Refresh results'))
 				]),
 				E('section', {
 					'id': 'flowfake-ab-result',
@@ -459,7 +464,7 @@ return view.extend({
 				}, renderResult(data[1])),
 				E('div', { 'class': 'flowfake-notice' }, [
 					E('span', { 'class': 'flowfake-notice-icon' }, 'i'),
-					E('div', {}, _('A/B 结果只反映当前路径上的相关性，不能单独证明运营商采用了特定识别或调度策略。'))
+					E('div', {}, _('A/B results show correlation on the current path only; they cannot by themselves prove that the ISP uses a specific classification or scheduling policy.'))
 				])
 			]);
 		}, this));

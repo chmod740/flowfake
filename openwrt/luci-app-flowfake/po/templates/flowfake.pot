@@ -1,0 +1,938 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: FlowFake 0.3.0\n"
+"Report-Msgid-Bugs-To: https://github.com/chmod740/flowfake/issues\n"
+"POT-Creation-Date: 2026-07-29 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:133
+#, javascript-format
+msgid "%d d"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:135
+#, javascript-format
+msgid "%d h"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:137
+#, javascript-format
+msgid "%d min"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:29 htdocs/luci-static/resources/view/flowfake/status.js:38
+msgid "(Output truncated; showing the last 128 KiB only)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:575
+msgid "A low TTL cannot guarantee that decoy payloads expire before reaching the destination. Start with a narrow port range and keep monitoring the error counters."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:310
+msgid "A/B action failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:322
+msgid "A/B action not allowed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:49
+msgid "A/B helper failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:73
+msgid "A/B helper must return a JSON object"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:43 htdocs/luci-static/resources/view/flowfake/diagnostics.js:45
+msgid "A/B helper returned no result"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:467
+msgid "A/B results show correlation on the current path only; they cannot by themselves prove that the ISP uses a specific classification or scheduling policy."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:359
+msgid "A/B settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:188
+msgid "A/B test results"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:306
+msgid "A/B test started"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:307
+msgid "A/B test stopped"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:150
+msgid "Active"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:73 htdocs/luci-static/resources/view/flowfake/udp.js:90
+msgid "Advanced"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:613
+msgid "At boot"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:92
+msgid "Baseline test running"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:503
+msgid "Basic configuration"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:376
+msgid "Bypass mark"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:102 htdocs/luci-static/resources/view/flowfake/udp.js:114
+msgid "Calculate TTL from the observed peer hop count, while retaining the fixed TTL as a lower bound."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:334
+msgid "Cancel"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:141
+msgid "Change:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:393
+msgid "Check the service and rules"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:118 htdocs/luci-static/resources/view/flowfake/udp.js:130
+msgid "Choose a number that is not used by another NFQUEUE program."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:414
+msgid "Compare TCP and UDP throughput with alternating samples while FlowFake is off and on."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:102
+msgid "Configure only the ports used by the target application to avoid affecting DNS. Use * for all UDP ports."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:370
+msgid "Configured"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:327
+msgid "Confirm A/B test"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:418
+msgid "Controlled measurement"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:332
+msgid "Core service"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:200
+msgid "Current phase:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:137 htdocs/luci-static/resources/view/flowfake/udp.js:143
+msgid "Custom binary file"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:171 htdocs/luci-static/resources/view/flowfake/udp.js:175
+msgid "Custom payload"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:150 htdocs/luci-static/resources/view/flowfake/udp.js:154
+msgid "Custom payload file"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:135
+msgid "Datagrams per flow"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:528
+msgid "Debug"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:141
+msgid "Decoy hostname"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:95 htdocs/luci-static/resources/view/flowfake/udp.js:107
+msgid "Decoy packet TTL"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:89 htdocs/luci-static/resources/view/flowfake/udp.js:101
+msgid "Destination ports"
+msgstr ""
+
+#: root/usr/share/luci/menu.d/luci-app-flowfake.json
+msgid "Diagnostics / A/B"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:413
+msgid "Diagnostics and A/B Testing"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:631
+msgid "Disable"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:20
+msgid "Disable at boot"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:155 htdocs/luci-static/resources/view/flowfake/status.js:312 htdocs/luci-static/resources/view/flowfake/status.js:343 htdocs/luci-static/resources/view/flowfake/status.js:375
+msgid "Disabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:393
+msgid "Duration per phase (seconds)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:101 htdocs/luci-static/resources/view/flowfake/udp.js:113
+msgid "Dynamic TTL"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:106 htdocs/luci-static/resources/view/flowfake/udp.js:118
+msgid "Dynamic TTL percentage"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:622
+msgid "Enable"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:19
+msgid "Enable at boot"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:75
+msgid "Enable TCP injection"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:92
+msgid "Enable UDP injection"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:343
+msgid "Enabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:130
+msgid "Enabled by default to keep TFO from competing with the prelude for sequence space. This rewrites the TFO cookie in the real SYN and can be disabled if compatibility issues occur. Connections carrying SYN data always skip injection."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:94
+msgid "Enabled-state test running"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:243
+msgid "Enter a hexadecimal mark, for example 0x40000000"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:256
+msgid "Enter a hexadecimal mark, for example 0xff"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:236
+msgid "Enter a valid network interface name (up to 15 characters)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:515
+msgid "Enter the actual device name or a logical network name supported by the backend, such as eth1 or wan."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:374
+msgid "Enter the hostname or IP address of a controlled test server."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:63
+msgid "Enter user@example.com or sip:user@example.com"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:160 htdocs/luci-static/resources/view/flowfake/diagnostics.js:88 htdocs/luci-static/resources/view/flowfake/status.js:525
+msgid "Error"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:144 htdocs/luci-static/resources/view/flowfake/status.js:216
+msgid "Errors"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:166
+msgid "Failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:288
+msgid "Failed to read the log"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:539
+msgid "Decoy packets use this mark after leaving the raw socket to bypass transparent proxies. PassWall commonly uses 0xff as its bypass mark."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:136
+msgid "FakeSIP-style operation processes the first 5 real datagrams in each conntrack UDP flow by default."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:375
+msgid "Firewall"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:532
+msgid "Firewall mark"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:333 root/usr/share/luci/menu.d/luci-app-flowfake.json
+msgid "FlowFake"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:478
+msgid "FlowFake action failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:558
+msgid "FlowFake Control Center"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:71 htdocs/luci-static/resources/view/flowfake/udp.js:88
+msgid "General"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:506
+msgid "General settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:142
+msgid "Generated SIP INVITE"
+msgstr ""
+
+#: root/usr/share/rpcd/acl.d/luci-app-flowfake.json
+msgid "Grant access to the FlowFake LuCI application"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:169
+msgid "Handshake stage"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:375
+msgid "Healthy"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:170
+msgid "HTTP / TLS"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:142
+msgid "HTTP Host or TLS SNI, for example www.speedtest.cn."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:135
+msgid "HTTP Host request"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:102
+msgid "Idle"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:527
+msgid "Info"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:66
+msgid "Inject a low-TTL HTTP, TLS ClientHello, or custom prelude during TCP connection setup."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:213
+msgid "Injected"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:419
+msgid "iperf3"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:124
+msgid "Limit injection triggers for each TCP connection; FakeHTTP-style operation normally uses 1."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:187
+msgid "Live status and measurements"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:524
+msgid "Log level"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:560
+msgid "Manage low-TTL prelude injection for TCP and UDP, queue health, and runtime boundaries in one place."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:510
+msgid "Master switch"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:353
+msgid "Master switch is disabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:214
+msgid "Matched"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:360
+msgid "Measures FlowFake-off and FlowFake-on results sequentially with the same target and settings. The test helper only reads the UCI options below and never executes shell commands entered on this page."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:375
+msgid "Missing"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:565
+msgid "NFQUEUE"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:208
+#, javascript-format
+msgid "NFQUEUE %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:117 htdocs/luci-static/resources/view/flowfake/udp.js:129
+msgid "NFQUEUE number"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:355
+msgid "nftables rules loaded"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:356
+msgid "nftables rules not loaded"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:290
+msgid "No log entries"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:49
+msgid "No test results available"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:370
+msgid "Not configured"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:132 htdocs/luci-static/resources/view/flowfake/diagnostics.js:164
+msgid "Off"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:136 htdocs/luci-static/resources/view/flowfake/diagnostics.js:164
+msgid "On"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:173
+msgid "Outbound only"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:159
+msgid "Packet loss"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:398
+msgid "Parallel streams"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:72 htdocs/luci-static/resources/view/flowfake/udp.js:89
+msgid "Payload"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:134 htdocs/luci-static/resources/view/flowfake/udp.js:141
+msgid "Payload type"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:40 htdocs/luci-static/resources/view/flowfake/udp.js:40
+msgid "Ports must be between 1 and 65535, and a range start must not exceed its end"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:96
+msgid "Preparing"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:533
+msgid "Prevents injected packets from re-entering NFQUEUE; it must not conflict with marks used by other proxy or QoS rules."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:84
+msgid "Process inbound connections"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:520
+msgid "Process IPv6"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:79
+msgid "Process outbound connections"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:96
+msgid "Process outbound traffic"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:342
+msgid "Process PID"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:205
+msgid "Process PID:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:156
+msgid "Protocol"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:205
+msgid "Protocol channel"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:188
+msgid "Protocol disabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:538
+msgid "Proxy bypass mark"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:192
+msgid "Queue bound"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:193
+msgid "Queue not bound"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:215
+msgid "Queued"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:652
+msgid "Refresh log"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:459
+msgid "Refresh results"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:638
+msgid "Refresh status"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:129
+msgid "Remove TCP Fast Open cookie"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:112 htdocs/luci-static/resources/view/flowfake/udp.js:124
+msgid "Repetitions per trigger"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:18 htdocs/luci-static/resources/view/flowfake/status.js:610
+msgid "Restart"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:157
+msgid "Result"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:311
+msgid "Running"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:364
+msgid "Runtime boundary"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:644
+msgid "Runtime log"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:324
+msgid "Runtime status overview"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:573
+msgid "Safety note:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:504
+msgid "Save and apply the configuration, then restart the service to update the active rules."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:426
+msgid "Save and apply the settings before testing."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:80
+msgid "Send a decoy prelude for TCP connections initiated by LAN clients or the router."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:165
+msgid "Send a low-TTL payload before the real handshake completes, while allowing the real connection through only once."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:83
+msgid "Send a low-TTL SIP or custom payload with the same five-tuple before the real UDP datagram."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:85
+msgid "Send a reverse decoy prelude for external TCP connections to router or LAN services."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:169
+msgid "Send a low-TTL payload with the same five-tuple before releasing the real datagram, which is delivered only once."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:29 htdocs/luci-static/resources/view/flowfake/udp.js:29
+msgid "Separate ports with commas, not spaces alone"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:583
+msgid "Service"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:474
+#, javascript-format
+msgid "Service action completed: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:471
+msgid "Service action failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:461
+msgid "Service action not allowed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:392
+msgid "Service and rules are in sync"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:190
+msgid "Service not running"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:646
+msgid "Shows FlowFake service logs only"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:174
+msgid "SIP INVITE"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:147
+msgid "SIP URI"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:155
+msgid "Stage"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:16 htdocs/luci-static/resources/view/flowfake/status.js:592
+msgid "Start"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:443
+msgid "Start A/B test"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:343
+msgid "Start at boot"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:343
+msgid "Start test"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:181
+msgid "Start UDP processing with one application port and the first datagram of each flow. Do not include infrastructure ports such as DNS, DHCP, or NTP."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:177
+msgid "Start with outbound-only processing and a narrow port range. Validate each application before enabling inbound processing, dynamic TTL, or changing TFO handling."
+msgstr ""
+
+#: root/usr/share/luci/menu.d/luci-app-flowfake.json
+msgid "Status"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:544
+msgid "Status file"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:72
+msgid "Status helper did not return valid JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:55
+msgid "Status helper failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:79
+msgid "Status helper must return a JSON object"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:62
+msgid "Status helper returned no data"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:17 htdocs/luci-static/resources/view/flowfake/status.js:601
+msgid "Stop"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:452
+msgid "Stop test"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:312
+msgid "Stopped"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:166
+msgid "Succeeded"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:365
+msgid "System integration"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:373
+msgid "Target host"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:222
+msgid "Target:"
+msgstr ""
+
+#: root/usr/share/luci/menu.d/luci-app-flowfake.json
+msgid "TCP"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:564
+msgid "TCP + UDP"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:369
+msgid "TCP and UDP"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:68
+msgid "TCP injection settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:163
+msgid "TCP prelude injection"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:377
+msgid "TCP queue"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:65
+msgid "TCP settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:379
+msgid "TCP test port"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:100
+msgid "Test complete"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:434
+msgid "Test controls"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:366
+msgid "Test protocol"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:227
+msgid "Test sequence:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:362
+msgid "Test settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:428
+msgid "The A/B helper briefly stops and starts FlowFake. In production, ensure this will not disrupt critical connections."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:262
+msgid "The bypass mark must be between 0x2 and 0xffffffff; 0x1 is commonly used as a capture mark by transparent proxies"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:50 htdocs/luci-static/resources/view/flowfake/udp.js:50
+msgid "The file must be under /etc/flowfake/payloads/ and its name may contain only letters, numbers, dots, underscores, and hyphens"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:151
+msgid "The file must be under /etc/flowfake/payloads/ and no larger than 1200 bytes. Its type and size are checked again when the service starts."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:155
+msgid "The file must be under /etc/flowfake/payloads/ and no larger than 1200 bytes. UDP length and file size are checked again when the service starts."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:249
+msgid "The internal mark must be between 0x10000 and 0x7fffffff, and its low byte must not be 0x01"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:65
+msgid "The port in the SIP URI must be between 1 and 65535"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:58
+msgid "The SIP URI contains unsafe characters or is too long"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:269
+msgid "The status file must be located directly under /var/run/flowfake/ or /tmp/flowfake/"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:328
+msgid "The test switches FlowFake off and on and continuously consumes test bandwidth. Ensure the settings are saved and applied, and no critical connections are active."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:158
+msgid "Throughput"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:125
+msgid "Throughput comparison"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:136
+msgid "TLS ClientHello / SNI"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:367
+msgid "Transparent proxy and queue status"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:123
+msgid "Triggers per connection"
+msgstr ""
+
+#: root/usr/share/luci/menu.d/luci-app-flowfake.json
+msgid "UDP"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:85
+msgid "UDP injection settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:167
+msgid "UDP prelude injection"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:378
+msgid "UDP queue"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:82
+msgid "UDP settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:97
+msgid "UDP supports only the outbound LAN-to-WAN direction."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:386
+msgid "UDP test port"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:253
+msgid "Unable to execute A/B helper"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:285
+msgid "Unable to execute log helper"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:277
+msgid "Unable to execute status helper"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:127
+msgid "Unit: Mbit/s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:157
+msgid "Unknown"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:340
+msgid "Uptime"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:90
+msgid "Use * for all ports, or enter comma-separated ports and ranges."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:35
+msgid "Use only numbers, commas, and ranges, for example 443,5000-5010"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:35
+msgid "Use only numbers, commas, and ranges, for example 80,443,8000-8010"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:148
+msgid "Used to generate the INVITE request, with or without a sip:/sips: prefix."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/tcp.js:96
+msgid "Validate this against the real path; an excessive TTL may let the decoy payload reach its destination."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/udp.js:108
+msgid "Validate this against the real path; an excessive TTL may let the SIP or custom payload reach its destination."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:335 htdocs/luci-static/resources/view/flowfake/status.js:567
+#, javascript-format
+msgid "Version %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:401
+msgid "View full status JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/diagnostics.js:241
+msgid "View raw JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:152
+msgid "Waiting for queue"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:390
+msgid "Waiting to be enabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:341 htdocs/luci-static/resources/view/flowfake/status.js:514
+msgid "WAN interface"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:526
+msgid "Warning"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/flowfake/status.js:545
+msgid "Writing is restricted to FlowFake runtime directories."
+msgstr ""

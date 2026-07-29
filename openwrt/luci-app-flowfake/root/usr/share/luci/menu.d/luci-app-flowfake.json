@@ -16,7 +16,7 @@
 		}
 	},
 	"admin/services/flowfake/status": {
-		"title": "状态",
+		"title": "Status",
 		"order": 10,
 		"action": {
 			"type": "view",
@@ -40,7 +40,7 @@
 		}
 	},
 	"admin/services/flowfake/diagnostics": {
-		"title": "诊断 / A-B",
+		"title": "Diagnostics / A/B",
 		"order": 40,
 		"action": {
 			"type": "view",

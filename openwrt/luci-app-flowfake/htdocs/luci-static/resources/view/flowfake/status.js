@@ -13,11 +13,11 @@ var INIT_SCRIPT = '/etc/init.d/flowfake';
 var MAX_OUTPUT = 131072;
 var SERVICE_ACTIONS = [ 'start', 'stop', 'restart', 'enable', 'disable' ];
 var SERVICE_ACTION_LABELS = {
-	start: _('启动'),
-	stop: _('停止'),
-	restart: _('重启'),
-	enable: _('启用开机启动'),
-	disable: _('禁用开机启动')
+	start: _('Start'),
+	stop: _('Stop'),
+	restart: _('Restart'),
+	enable: _('Enable at boot'),
+	disable: _('Disable at boot')
 };
 
 function installStylesheet() {
@@ -26,7 +26,7 @@ function installStylesheet() {
 
 	document.head.appendChild(E('link', {
 		'rel': 'stylesheet',
-		'href': L.resource('flowfake/flowfake.css') + '?v=0.2.0',
+		'href': L.resource('flowfake/flowfake.css') + '?v=0.3.0',
 		'data-flowfake-styles': '1'
 	}));
 }
@@ -35,7 +35,7 @@ function clippedText(value) {
 	var text = String(value == null ? '' : value);
 
 	if (text.length > MAX_OUTPUT)
-		return _('（输出过长，仅显示最后 128 KiB）') + '\n' + text.slice(-MAX_OUTPUT);
+		return _('(Output truncated; showing the last 128 KiB only)') + '\n' + text.slice(-MAX_OUTPUT);
 
 	return text;
 }
@@ -52,14 +52,14 @@ function parseStatus(result) {
 	if (!result || result.code !== 0)
 		return {
 			running: false,
-			error: execFailure(result, _('状态 helper 执行失败'))
+			error: execFailure(result, _('Status helper failed'))
 		};
 
 	raw = clippedText(result.stdout || '').trim();
 	if (!raw)
 		return {
 			running: false,
-			error: _('状态 helper 未返回数据')
+			error: _('Status helper returned no data')
 		};
 
 	try {
@@ -69,14 +69,14 @@ function parseStatus(result) {
 	} catch (e) {
 		return {
 			running: false,
-			error: _('状态 helper 返回的不是有效 JSON'),
+			error: _('Status helper did not return valid JSON'),
 			raw: raw
 		};
 	}
 
 	return {
 		running: false,
-		error: _('状态 helper 必须返回 JSON 对象'),
+		error: _('Status helper must return a JSON object'),
 		raw: raw
 	};
 }
@@ -130,31 +130,31 @@ function formatUptime(value) {
 	minutes = Math.floor((seconds % 3600) / 60);
 
 	if (days)
-		parts.push(days + _(' 天'));
+		parts.push(_('%d d').format(days));
 	if (hours)
-		parts.push(hours + _(' 小时'));
+		parts.push(_('%d h').format(hours));
 	if (minutes || !parts.length)
-		parts.push(minutes + _(' 分钟'));
+		parts.push(_('%d min').format(minutes));
 
 	return parts.join(' ');
 }
 
 function statusMeta(value, errors) {
 	if (Number(errors) > 0)
-		return { label: _('有错误'), tone: 'danger' };
+		return { label: _('Errors'), tone: 'danger' };
 
 	switch (String(value == null ? '' : value).toLowerCase()) {
 	case 'active':
 	case 'running':
 	case 'enabled':
-		return { label: _('活跃'), tone: 'running' };
+		return { label: _('Active'), tone: 'running' };
 	case 'waiting':
-		return { label: _('等待队列'), tone: 'warning' };
+		return { label: _('Waiting for queue'), tone: 'warning' };
 	case 'disabled':
 	case 'stopped':
-		return { label: _('已关闭'), tone: 'muted' };
+		return { label: _('Disabled'), tone: 'muted' };
 	default:
-		return { label: value == null || value === '' ? _('未知') : String(value), tone: 'muted' };
+		return { label: value == null || value === '' ? _('Unknown') : String(value), tone: 'muted' };
 	}
 }
 
@@ -185,12 +185,12 @@ function protocolCard(status, key, label, queueBoundKey) {
 	var enabled = truthyStatus(protocol.enabled);
 	var queueExpected = running && enabled;
 	var queueLabel = !enabled
-		? _('协议未启用')
+		? _('Protocol disabled')
 		: !running
-			? _('服务未运行')
+			? _('Service not running')
 			: bound
-				? _('队列已绑定')
-				: _('队列未绑定');
+				? _('Queue bound')
+				: _('Queue not bound');
 	var cardTone = errors > 0
 		? ' flowfake-card-danger'
 		: meta.tone === 'running'
@@ -202,18 +202,18 @@ function protocolCard(status, key, label, queueBoundKey) {
 	return E('article', { 'class': 'flowfake-card' + cardTone }, [
 		E('div', { 'class': 'flowfake-card-head' }, [
 			E('div', { 'class': 'flowfake-card-title' }, [
-				E('div', { 'class': 'flowfake-card-eyebrow' }, _('协议通道')),
+				E('div', { 'class': 'flowfake-card-eyebrow' }, _('Protocol channel')),
 				E('h3', {}, label),
 				E('div', { 'class': 'flowfake-card-subtitle' },
-					_('NFQUEUE ') + nestedValue(protocol, 'queue', '-'))
+					_('NFQUEUE %s').format(nestedValue(protocol, 'queue', '-')))
 			]),
 			statusBadge(meta)
 		]),
 		E('div', { 'class': 'flowfake-metrics' }, [
-			metric(_('已注入'), formatCounter(protocol.injected)),
-			metric(_('已匹配'), formatCounter(protocol.matched)),
-			metric(_('已排队'), formatCounter(protocol.queued)),
-			metric(_('错误'), formatCounter(protocol.errors))
+			metric(_('Injected'), formatCounter(protocol.injected)),
+			metric(_('Matched'), formatCounter(protocol.matched)),
+			metric(_('Queued'), formatCounter(protocol.queued)),
+			metric(_('Errors'), formatCounter(protocol.errors))
 		]),
 		E('div', { 'class': 'flowfake-card-foot' }, [
 			E('span', {
@@ -233,40 +233,40 @@ function validateInterface(sectionId, value) {
 
 	return /^[A-Za-z0-9_.:@-]{1,15}$/.test(value)
 		? true
-		: _('请输入有效的网络接口名称（最多 15 个字符）');
+		: _('Enter a valid network interface name (up to 15 characters)');
 }
 
 function validateMark(sectionId, value) {
 	var mark;
 
 	if (!/^0x[0-9a-fA-F]{1,8}$/.test(value || ''))
-		return _('请输入十六进制 mark，例如 0x40000000');
+		return _('Enter a hexadecimal mark, for example 0x40000000');
 
 	mark = parseInt(value, 16);
 	if (mark >= 0x10000 && mark <= 0x7fffffff && (mark & 0xff) !== 1)
 		return true;
 
-	return _('内部 mark 必须在 0x10000 到 0x7fffffff，且低字节不能为 0x01');
+	return _('The internal mark must be between 0x10000 and 0x7fffffff, and its low byte must not be 0x01');
 }
 
 function validateBypassMark(sectionId, value) {
 	var mark;
 
 	if (!/^0x[0-9a-fA-F]{1,8}$/.test(value || ''))
-		return _('请输入十六进制 mark，例如 0xff');
+		return _('Enter a hexadecimal mark, for example 0xff');
 
 	mark = parseInt(value, 16);
 	if (mark >= 2 && mark <= 0xffffffff)
 		return true;
 
-	return _('旁路 mark 必须在 0x2 到 0xffffffff；0x1 常被透明代理用作捕获标记');
+	return _('The bypass mark must be between 0x2 and 0xffffffff; 0x1 is commonly used as a capture mark by transparent proxies');
 }
 
 function validateStatusFile(sectionId, value) {
 	if (/^\/(?:var\/run|tmp)\/flowfake\/[A-Za-z0-9_.-]{1,64}$/.test(value || ''))
 		return true;
 
-	return _('状态文件必须直接位于 /var/run/flowfake/ 或 /tmp/flowfake/ 下');
+	return _('The status file must be located directly under /var/run/flowfake/ or /tmp/flowfake/');
 }
 
 return view.extend({
@@ -274,7 +274,7 @@ return view.extend({
 		return L.resolveDefault(fs.exec(STATUS_HELPER, []), {
 			code: 127,
 			stdout: '',
-			stderr: _('无法执行状态 helper')
+			stderr: _('Unable to execute status helper')
 		}).then(parseStatus);
 	},
 
@@ -282,12 +282,12 @@ return view.extend({
 		return L.resolveDefault(fs.exec(LOG_HELPER, []), {
 			code: 127,
 			stdout: '',
-			stderr: _('无法执行日志 helper')
+			stderr: _('Unable to execute log helper')
 		}).then(function(result) {
 			if (!result || result.code !== 0)
-				return execFailure(result, _('日志读取失败'));
+				return execFailure(result, _('Failed to read the log'));
 
-			return clippedText(result.stdout || _('暂无日志'));
+			return clippedText(result.stdout || _('No log entries'));
 		});
 	},
 
@@ -308,8 +308,8 @@ return view.extend({
 		var configured = truthyStatus(status.configured);
 		var firewall = truthyStatus(status.firewall);
 		var serviceMeta = running
-			? { label: _('运行中'), tone: 'running' }
-			: { label: configured ? _('未运行') : _('未启用'), tone: configured ? 'danger' : 'muted' };
+			? { label: _('Running'), tone: 'running' }
+			: { label: configured ? _('Stopped') : _('Disabled'), tone: configured ? 'danger' : 'muted' };
 		var raw;
 
 		try {
@@ -321,7 +321,7 @@ return view.extend({
 		return E('div', {}, [
 			E('section', {
 				'class': 'flowfake-dashboard',
-				'aria-label': _('运行状态概览')
+				'aria-label': _('Runtime status overview')
 			}, [
 				E('article', {
 					'class': 'flowfake-card ' +
@@ -329,18 +329,18 @@ return view.extend({
 				}, [
 					E('div', { 'class': 'flowfake-card-head' }, [
 						E('div', { 'class': 'flowfake-card-title' }, [
-							E('div', { 'class': 'flowfake-card-eyebrow' }, _('核心服务')),
+							E('div', { 'class': 'flowfake-card-eyebrow' }, _('Core service')),
 							E('h3', {}, _('FlowFake')),
 							E('div', { 'class': 'flowfake-card-subtitle' },
-								_('版本 ') + nestedValue(status, 'version', '-'))
+								_('Version %s').format(nestedValue(status, 'version', '-')))
 						]),
 						statusBadge(serviceMeta)
 					]),
 					E('div', { 'class': 'flowfake-metrics' }, [
-						metric(_('运行时长'), formatUptime(status.uptime)),
-						metric(_('WAN 接口'), nestedValue(status, 'interface', '-')),
-						metric(_('进程 PID'), nestedValue(status, 'pid', '-')),
-						metric(_('开机启动'), enabled ? _('已启用') : _('未启用'))
+						metric(_('Uptime'), formatUptime(status.uptime)),
+						metric(_('WAN interface'), nestedValue(status, 'interface', '-')),
+						metric(_('Process PID'), nestedValue(status, 'pid', '-')),
+						metric(_('Start at boot'), enabled ? _('Enabled') : _('Disabled'))
 					]),
 					E('div', { 'class': 'flowfake-card-foot' }, [
 						E('span', {
@@ -350,10 +350,10 @@ return view.extend({
 									: '')
 						}),
 						!configured
-							? _('配置总开关未启用')
+							? _('Master switch is disabled')
 							: firewall
-								? _('nftables 规则已加载')
-								: _('nftables 规则未加载')
+								? _('nftables rules loaded')
+								: _('nftables rules not loaded')
 					])
 				]),
 				protocolCard(status, 'tcp', 'TCP', 'tcp_queue_bound'),
@@ -361,21 +361,21 @@ return view.extend({
 				E('article', { 'class': 'flowfake-card' }, [
 					E('div', { 'class': 'flowfake-card-head' }, [
 						E('div', { 'class': 'flowfake-card-title' }, [
-							E('div', { 'class': 'flowfake-card-eyebrow' }, _('运行边界')),
-							E('h3', {}, _('系统集成')),
+							E('div', { 'class': 'flowfake-card-eyebrow' }, _('Runtime boundary')),
+							E('h3', {}, _('System integration')),
 							E('div', { 'class': 'flowfake-card-subtitle' },
-								_('透明代理与队列状态'))
+								_('Transparent proxy and queue status'))
 						]),
 						statusBadge({
-							label: configured ? _('已配置') : _('未配置'),
+							label: configured ? _('Configured') : _('Not configured'),
 							tone: configured ? 'running' : 'muted'
 						})
 					]),
 					E('div', { 'class': 'flowfake-metrics' }, [
-						metric(_('防火墙'), !configured ? _('未启用') : firewall ? _('正常') : _('缺失')),
-						metric(_('旁路 mark'), nestedValue(status, 'bypass_mark', '-')),
-						metric(_('TCP 队列'), nestedValue(status, 'tcp_queue', '-')),
-						metric(_('UDP 队列'), nestedValue(status, 'udp_queue', '-'))
+						metric(_('Firewall'), !configured ? _('Disabled') : firewall ? _('Healthy') : _('Missing')),
+						metric(_('Bypass mark'), nestedValue(status, 'bypass_mark', '-')),
+						metric(_('TCP queue'), nestedValue(status, 'tcp_queue', '-')),
+						metric(_('UDP queue'), nestedValue(status, 'udp_queue', '-'))
 					]),
 					E('div', { 'class': 'flowfake-card-foot' }, [
 						E('span', {
@@ -387,10 +387,10 @@ return view.extend({
 										: 'flowfake-health-dot-warn')
 						}),
 						!configured
-							? _('等待启用')
+							? _('Waiting to be enabled')
 							: running && firewall
-								? _('服务与规则一致')
-								: _('请检查服务与规则')
+								? _('Service and rules are in sync')
+								: _('Check the service and rules')
 					])
 				])
 			]),
@@ -398,7 +398,7 @@ return view.extend({
 				? E('div', { 'class': 'flowfake-error' }, String(status.error))
 				: E([]),
 			E('details', { 'class': 'flowfake-details' }, [
-				E('summary', {}, _('查看完整状态 JSON')),
+				E('summary', {}, _('View full status JSON')),
 				E('pre', { 'class': 'flowfake-output' }, clippedText(raw))
 			])
 		]);
@@ -458,7 +458,7 @@ return view.extend({
 		var button;
 
 		if (SERVICE_ACTIONS.indexOf(action) === -1)
-			return Promise.reject(new Error(_('不允许的服务操作')));
+			return Promise.reject(new Error(_('Service action not allowed')));
 
 		button = document.getElementById('flowfake-action-' + action);
 		if (button) {
@@ -468,14 +468,14 @@ return view.extend({
 
 		return fs.exec(INIT_SCRIPT, [ action ]).then(L.bind(function(result) {
 			if (!result || result.code !== 0)
-				throw new Error(execFailure(result, _('服务操作失败')));
+				throw new Error(execFailure(result, _('Service action failed')));
 
 			ui.addNotification(null,
-				E('p', {}, _('服务操作已完成：') +
-					(SERVICE_ACTION_LABELS[action] || action)), 'info');
+				E('p', {}, _('Service action completed: %s').format(
+					SERVICE_ACTION_LABELS[action] || action)), 'info');
 			return this.refreshStatus();
 		}, this)).catch(L.bind(function(error) {
-			ui.addNotification(_('FlowFake 操作失败'),
+			ui.addNotification(_('FlowFake action failed'),
 				E('p', {}, String(error.message || error)), 'error');
 			return this.refreshStatus();
 		}, this)).then(L.bind(function(result) {
@@ -500,49 +500,49 @@ return view.extend({
 
 		installStylesheet();
 
-		m = new form.Map('flowfake', _('基础配置'),
-			_('保存并应用配置后，再重启服务使运行中的规则生效。'));
+		m = new form.Map('flowfake', _('Basic configuration'),
+			_('Save and apply the configuration, then restart the service to update the active rules.'));
 
-		s = m.section(form.NamedSection, 'main', 'flowfake', _('基本设置'));
+		s = m.section(form.NamedSection, 'main', 'flowfake', _('General settings'));
 		s.anonymous = true;
 		s.addremove = false;
 
-		o = s.option(form.Flag, 'enabled', _('总开关'));
+		o = s.option(form.Flag, 'enabled', _('Master switch'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'interface', _('WAN 接口'),
-			_('填写实际设备名或后端支持的逻辑网络名，例如 eth1 或 wan。'));
+		o = s.option(form.Value, 'interface', _('WAN interface'),
+			_('Enter the actual device name or a logical network name supported by the backend, such as eth1 or wan.'));
 		o.placeholder = 'wan';
 		o.validate = validateInterface;
 		o.rmempty = false;
 
-		o = s.option(form.Flag, 'ipv6', _('处理 IPv6'));
+		o = s.option(form.Flag, 'ipv6', _('Process IPv6'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.option(form.ListValue, 'log_level', _('日志级别'));
-		o.value('error', _('错误'));
-		o.value('warn', _('警告'));
-		o.value('info', _('信息'));
-		o.value('debug', _('调试'));
+		o = s.option(form.ListValue, 'log_level', _('Log level'));
+		o.value('error', _('Error'));
+		o.value('warn', _('Warning'));
+		o.value('info', _('Info'));
+		o.value('debug', _('Debug'));
 		o.default = 'info';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'mark', _('防火墙 mark'),
-			_('用于避免注入包再次进入 NFQUEUE；必须与其他代理或 QoS 规则使用的 mark 不冲突。'));
+		o = s.option(form.Value, 'mark', _('Firewall mark'),
+			_('Prevents injected packets from re-entering NFQUEUE; it must not conflict with marks used by other proxy or QoS rules.'));
 		o.default = '0x40000000';
 		o.validate = validateMark;
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'bypass_mark', _('代理旁路 mark'),
-			_('假包离开 raw socket 后改用此 mark 绕过透明代理。Passwall 常用 0xff 作为旁路标记。'));
+		o = s.option(form.Value, 'bypass_mark', _('Proxy bypass mark'),
+			_('Decoy packets use this mark after leaving the raw socket to bypass transparent proxies. PassWall commonly uses 0xff as its bypass mark.'));
 		o.default = '0xff';
 		o.validate = validateBypassMark;
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'status_file', _('状态文件'),
-			_('仅允许写入 FlowFake 自己的运行时目录。'));
+		o = s.option(form.Value, 'status_file', _('Status file'),
+			_('Writing is restricted to FlowFake runtime directories.'));
 		o.default = '/var/run/flowfake/status.json';
 		o.validate = validateStatusFile;
 		o.rmempty = false;
@@ -555,24 +555,24 @@ return view.extend({
 					E('div', { 'class': 'flowfake-hero-main' }, [
 						E('div', { 'class': 'flowfake-hero-mark' }, 'FF'),
 						E('div', { 'class': 'flowfake-hero-copy' }, [
-							E('h2', {}, _('FlowFake 控制中心')),
+							E('h2', {}, _('FlowFake Control Center')),
 							E('p', {},
-								_('统一管理 TCP 与 UDP 的低 TTL 前置负载注入、队列健康和运行边界。'))
+								_('Manage low-TTL prelude injection for TCP and UDP, queue health, and runtime boundaries in one place.'))
 						])
 					]),
 					E('div', { 'class': 'flowfake-hero-tags' }, [
 						E('span', { 'class': 'flowfake-chip flowfake-chip-accent' }, _('TCP + UDP')),
 						E('span', { 'class': 'flowfake-chip' }, _('NFQUEUE')),
 						E('span', { 'class': 'flowfake-chip' },
-							_('版本 ') + nestedValue(initialStatus, 'version', '-'))
+							_('Version %s').format(nestedValue(initialStatus, 'version', '-')))
 					])
 				]),
 				E('div', { 'class': 'flowfake-notice' }, [
 					E('span', { 'class': 'flowfake-notice-icon' }, 'i'),
 					E('div', {}, [
-						E('strong', {}, _('安全提示：')),
+						E('strong', {}, _('Safety note:')),
 						' ',
-						_('低 TTL 不能保证伪装负载一定在目标前过期；请从窄端口范围开始并持续观察错误计数。')
+						_('A low TTL cannot guarantee that decoy payloads expire before reaching the destination. Start with a narrow port range and keep monitoring the error counters.')
 					])
 				]),
 				E('div', { 'id': 'flowfake-status-content' },
@@ -580,7 +580,7 @@ return view.extend({
 				E('div', { 'class': 'flowfake-toolbar' }, [
 					E('div', { 'class': 'flowfake-toolbar-groups' }, [
 						E('div', { 'class': 'flowfake-action-group' }, [
-							E('span', { 'class': 'flowfake-action-label' }, _('服务')),
+							E('span', { 'class': 'flowfake-action-label' }, _('Service')),
 							E('button', {
 								'type': 'button',
 								'id': 'flowfake-action-start',
@@ -589,7 +589,7 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleServiceAction('start');
 								}, this)
-							}, _('启动')),
+							}, _('Start')),
 							E('button', {
 								'type': 'button',
 								'id': 'flowfake-action-stop',
@@ -598,7 +598,7 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleServiceAction('stop');
 								}, this)
-							}, _('停止')),
+							}, _('Stop')),
 							E('button', {
 								'type': 'button',
 								'id': 'flowfake-action-restart',
@@ -607,10 +607,10 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleServiceAction('restart');
 								}, this)
-							}, _('重启'))
+							}, _('Restart'))
 						]),
 						E('div', { 'class': 'flowfake-action-group' }, [
-							E('span', { 'class': 'flowfake-action-label' }, _('开机')),
+							E('span', { 'class': 'flowfake-action-label' }, _('At boot')),
 							E('button', {
 								'type': 'button',
 								'id': 'flowfake-action-enable',
@@ -619,7 +619,7 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleServiceAction('enable');
 								}, this)
-							}, _('启用')),
+							}, _('Enable')),
 							E('button', {
 								'type': 'button',
 								'id': 'flowfake-action-disable',
@@ -628,28 +628,28 @@ return view.extend({
 								'click': L.bind(function() {
 									return this.handleServiceAction('disable');
 								}, this)
-							}, _('禁用'))
+							}, _('Disable'))
 						])
 					]),
 					E('button', {
 						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action flowfake-button',
 						'click': ui.createHandlerFn(this, 'refreshStatus')
-					}, _('刷新状态'))
+					}, _('Refresh status'))
 				]),
 				E('div', { 'class': 'flowfake-map' }, [ mapNode ]),
 				E('section', { 'class': 'flowfake-panel' }, [
 					E('div', { 'class': 'flowfake-panel-header' }, [
 						E('div', {}, [
-							E('h3', {}, _('运行日志')),
+							E('h3', {}, _('Runtime log')),
 							E('div', { 'class': 'flowfake-panel-kicker' },
-								_('仅显示 FlowFake 服务相关日志'))
+								_('Shows FlowFake service logs only'))
 						]),
 						E('button', {
 							'type': 'button',
 							'class': 'btn cbi-button cbi-button-action flowfake-button',
 							'click': ui.createHandlerFn(this, 'refreshLog')
-						}, _('刷新日志'))
+						}, _('Refresh log'))
 					]),
 					E('pre', {
 						'id': 'flowfake-log-content',

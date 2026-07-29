@@ -5,7 +5,7 @@ FLOWFAKE_SOURCE_DIR:=$(realpath $(FLOWFAKE_OPENWRT_DIR)/..)
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=flowfake
-PKG_VERSION:=0.2.0
+PKG_VERSION:=0.3.0
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0-or-later
@@ -91,6 +91,8 @@ define Package/flowfake/install
 		$(1)/usr/share/licenses/flowfake/NOTICE
 	$(INSTALL_DATA) $(FLOWFAKE_SOURCE_DIR)/THIRD_PARTY_NOTICES \
 		$(1)/usr/share/licenses/flowfake/THIRD_PARTY_NOTICES
+	$(INSTALL_DATA) $(FLOWFAKE_SOURCE_DIR)/LICENSES/Apache-2.0.txt \
+		$(1)/usr/share/licenses/flowfake/Apache-2.0.txt
 endef
 
 define Package/flowfake/postinst

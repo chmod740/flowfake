@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(unset CDPATH; cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.3.0}"
 OPENWRT_ARCH="${OPENWRT_ARCH:-x86_64}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist/openwrt}"
 COMMIT="${COMMIT:-$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || printf unknown)}"
@@ -47,6 +47,8 @@ install_tree() {
 	install -m 0644 "$ROOT/NOTICE" "$root/usr/share/licenses/flowfake/NOTICE"
 	install -m 0644 "$ROOT/THIRD_PARTY_NOTICES" \
 		"$root/usr/share/licenses/flowfake/THIRD_PARTY_NOTICES"
+	install -m 0644 "$ROOT/LICENSES/Apache-2.0.txt" \
+		"$root/usr/share/licenses/flowfake/Apache-2.0.txt"
 	(
 		cd "$ROOT/openwrt/files"
 		COPYFILE_DISABLE=1 tar -cf - .
@@ -77,6 +79,47 @@ install_tree() {
 		-type f -exec chmod 0755 {} +
 	find "$root/etc/config" "$root/usr/share" "$root/www" \
 		-type f -exec chmod 0644 {} +
+}
+
+compile_luci_translation() {
+	local input="$ROOT/openwrt/luci-app-flowfake/po/zh_Hans/flowfake.po"
+	local output="$WORK_DIR/root/usr/lib/lua/luci/i18n/flowfake.zh-cn.lmo"
+	local defaults="$WORK_DIR/root/etc/uci-defaults/luci-i18n-flowfake-zh-cn"
+	local compiler="${PO2LMO:-}"
+	local host_goos
+	local host_goarch
+
+	install -d "$(dirname "$output")" "$(dirname "$defaults")"
+	if [[ -n "$compiler" ]]; then
+		[[ -x "$compiler" ]] || {
+			printf 'PO2LMO is not executable: %s\n' "$compiler" >&2
+			exit 1
+		}
+		"$compiler" "$input" "$output"
+	elif command -v po2lmo >/dev/null 2>&1; then
+		po2lmo "$input" "$output"
+	else
+		host_goos="$(go env GOHOSTOS)"
+		host_goarch="$(go env GOHOSTARCH)"
+		(
+			cd "$ROOT"
+			unset GOARM GOMIPS
+			GOOS="$host_goos" GOARCH="$host_goarch" \
+				go run ./tools/po2lmo "$input" "$output"
+		)
+	fi
+
+	[[ -s "$output" ]] || {
+		printf 'LuCI translation catalog was not generated: %s\n' "$output" >&2
+		exit 1
+	}
+	cat >"$defaults" <<'EOF'
+#!/bin/sh
+uci set luci.languages.zh_cn='简体中文 (Simplified Chinese)'
+uci commit luci
+/etc/init.d/flowfake enable >/dev/null 2>&1 || true
+EOF
+	chmod 0755 "$defaults"
 }
 
 build_binary() {
@@ -115,8 +158,13 @@ EOF
 	cat >"$WORK_DIR/control/postinst" <<'EOF'
 #!/bin/sh
 [ -n "$IPKG_INSTROOT" ] || {
+	defaults=/etc/uci-defaults/luci-i18n-flowfake-zh-cn
+	if [ -f "$defaults" ]; then
+		( . "$defaults" ) && rm -f "$defaults"
+	fi
 	/etc/init.d/flowfake enable >/dev/null 2>&1 || true
-	rm -f /tmp/luci-indexcache /tmp/luci-modulecache/* >/dev/null 2>&1 || true
+	rm -f /tmp/luci-indexcache.* >/dev/null 2>&1 || true
+	rm -rf /tmp/luci-modulecache/ >/dev/null 2>&1 || true
 	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 }
 exit 0
@@ -169,6 +217,7 @@ make_ipk() {
 }
 
 install_tree
+compile_luci_translation
 build_binary
 write_control
 make_ipk

@@ -1,93 +1,120 @@
 # FlowFake
 
+**English** | [简体中文](README.zh-CN.md)
+
 [![Release](https://img.shields.io/github/v/release/chmod740/flowfake?display_name=tag)](https://github.com/chmod740/flowfake/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10-00B5E2?logo=openwrt&logoColor=white)](https://openwrt.org/)
 
-面向 OpenWrt 的统一低 TTL TCP/UDP 前置报文注入器。
+A unified low-TTL TCP/UDP prelude injector for OpenWrt.
 
-FlowFake 参考
-[FakeHTTP](https://github.com/MikeWang000000/FakeHTTP) 和
-[FakeSIP](https://github.com/MikeWang000000/FakeSIP) 的报文策略，用一个
-守护进程、两条独立 NFQUEUE，同时提供 UCI、procd、nftables、LuCI、
-状态诊断和受控 A/B 测试。
+FlowFake draws on the packet strategies of
+[FakeHTTP](https://github.com/MikeWang000000/FakeHTTP) and
+[FakeSIP](https://github.com/MikeWang000000/FakeSIP). It combines TCP and UDP
+processing in one daemon with two independent NFQUEUEs and provides UCI,
+procd, nftables, LuCI, status diagnostics, and controlled A/B testing.
 
 > [!IMPORTANT]
-> FlowFake 是网络研究与诊断工具，不保证提高带宽，也不能证明运营商存在或
-> 不存在特定分类策略。只应在自己管理或已获授权的网络中使用。项目安装后
-> 默认关闭。
+> FlowFake is a network research and diagnostics tool. It does not guarantee
+> higher bandwidth and cannot prove whether an ISP uses any particular traffic
+> classification policy. Use it only on networks you manage or are authorized
+> to test. The project is disabled by default after installation.
 
-## v0.2.0 更新
+## What's new in v0.3.0
 
-- 重新设计 LuCI 控制中心：核心服务、TCP、UDP、系统集成状态集中展示。
-- TCP/UDP 参数按“常用、负载、高级”分组，窄屏自动调整为单列页面。
-- 服务按钮根据实时状态禁用并显示忙碌状态，避免重复发送启动或停止命令。
-- A/B 页面先展示测试参数，增加启动确认、结构化结果和原始 JSON 详情。
-- 使用主题语义色和局部作用域样式，兼容 LuCI Bootstrap 与 Argon 深色主题。
-- 新增 PassWall 旁路说明和 LuCI CSS 打包门禁。
+- Uses English as the LuCI source language and adds a complete Simplified
+  Chinese catalog.
+- Bundles both languages in the GitHub Release IPK and follows the current LuCI
+  language automatically.
+- Adds PO/POT completeness checks and verifies the generated LMO catalog
+  against the OpenWrt 24.10 format during package testing.
 
-## 功能
+## v0.2.0 highlights
 
-| 协议 | 触发点 | 可用伪装负载 |
+- Redesigned the LuCI control center to show core service, TCP, UDP, and system
+  integration status together.
+- Grouped TCP/UDP settings into General, Payload, and Advanced tabs, with a
+  responsive single-column layout on narrow screens.
+- Service buttons now follow live state and show busy feedback to prevent
+  duplicate start or stop commands.
+- The A/B page now presents test parameters first and adds start confirmation,
+  structured results, and raw JSON details.
+- Uses theme-aware semantic colors and locally scoped styles for compatibility
+  with LuCI Bootstrap and the Argon dark theme.
+- Added PassWall bypass guidance and a LuCI CSS packaging gate.
+
+## Features
+
+| Protocol | Trigger point | Available decoy payloads |
 |---|---|---|
-| TCP | 真实握手完成前 | HTTP Host、TLS ClientHello/SNI、自定义二进制 |
-| UDP | 真实数据报放行前 | SIP INVITE、自定义二进制 |
+| TCP | Before the real handshake completes | HTTP Host, TLS ClientHello/SNI, custom binary |
+| UDP | Before the real datagram is released | SIP INVITE, custom binary |
 
-- 从 NAT 后报文复制真实 WAN 五元组，避免泄漏 LAN 地址。
-- 重新生成 IPv4/IPv6、TCP/UDP 长度和校验和。
-- TCP、UDP 默认使用独立 queue 512/513，互不阻塞。
-- 支持固定 TTL 和基于回包跳数估计的动态 TTL。
-- 每次启动生成随机 IPv4 ID / IPv6 flow-label，仅过滤精确引用该标记的
-  ICMP 错误，不做全局 ICMP drop。
-- 使用独立 `table inet flowfake`，不会 flush fw4、PassWall 或 Wifidog。
-- NFQUEUE listener 不可用时，`queue ... bypass` 保持流量 fail-open。
-- 提供 LuCI 状态、TCP、UDP、诊断/A-B 四个页面。
+- Copies the real post-NAT WAN five-tuple so LAN addresses are not exposed.
+- Rebuilds IPv4/IPv6 and TCP/UDP lengths and checksums.
+- Uses independent TCP and UDP queues 512/513 by default so they do not block
+  each other.
+- Supports fixed TTL and dynamic TTL estimated from reply hop counts.
+- Generates a random IPv4 ID / IPv6 flow label at each start and filters only
+  ICMP errors that refer to that exact marker; it does not globally drop ICMP.
+- Uses a dedicated `table inet flowfake` and never flushes fw4, PassWall, or
+  Wifidog.
+- Uses `queue ... bypass` so traffic fails open if an NFQUEUE listener is
+  unavailable.
+- Provides four LuCI pages: Status, TCP, UDP, and Diagnostics/A/B.
 
-## 数据路径
+## Data path
 
 ```mermaid
 flowchart LR
-    C["LAN 客户端"] --> R["OpenWrt / nftables"]
+    C["LAN client"] --> R["OpenWrt / nftables"]
     R --> QT["NFQUEUE 512 / TCP"]
     R --> QU["NFQUEUE 513 / UDP"]
     QT --> D["flowfaked"]
     QU --> D
-    D --> F["低 TTL 伪装报文"]
-    D --> A["NF_ACCEPT 真实报文"]
-    F --> O["上游观察点"]
-    O -. "TTL 到期" .-> X["目标前过期"]
-    A --> S["真实目标"]
+    D --> F["Low-TTL decoy packet"]
+    D --> A["NF_ACCEPT real packet"]
+    F --> O["Upstream observation point"]
+    O -. "TTL expires" .-> X["Expires before destination"]
+    A --> S["Real destination"]
 ```
 
-低 TTL 只能降低伪装报文抵达目标的概率，并不是协议保证。TTL 过大、目标
-过近或路由变化时，伪装负载仍可能到达目标。
+A low TTL only reduces the chance that a decoy packet reaches the destination;
+it is not a protocol guarantee. The decoy payload can still arrive when the TTL
+is too high, the destination is nearby, or the route changes.
 
-## 兼容性
+## Compatibility
 
-- 已验证：OpenWrt 24.10、Linux kernel 6.6、x86_64。
-- Release 当前提供 x86_64 IPK。
-- 打包脚本还支持常见 ARM、AArch64、MIPS、RISC-V OpenWrt 架构，但应在
-  对应设备上重新完成报文和连通性验收。
-- 守护进程为纯 Go 静态二进制，不依赖 `libnetfilter_queue` 用户态库。
-- 内核需要 `kmod-nfnetlink-queue` 与 `kmod-nft-queue`。
+- Verified on OpenWrt 24.10, Linux kernel 6.6, and x86_64.
+- The current Release provides an x86_64 IPK.
+- The packaging script also supports common ARM, AArch64, MIPS, and RISC-V
+  OpenWrt architectures, but packet behavior and connectivity must be
+  revalidated on each target device.
+- The daemon is a pure-Go static binary and does not depend on the
+  `libnetfilter_queue` userspace library.
+- The kernel requires `kmod-nfnetlink-queue` and `kmod-nft-queue`.
 
 ### PassWall
 
-FlowFake 默认使用内部 mark `0x40000000` 识别自己构造的报文，并在最早的
-OUTPUT hook 将其设为 `notrack` 后转换为旁路 mark `0xff`。这与 PassWall
-nftables 模式常用的精确 `meta mark 0xff return` 规则兼容；PassWall 使用
-其他旁路值时，应同步调整 `flowfake.main.bypass_mark`。
+FlowFake uses internal mark `0x40000000` to identify its generated packets. At
+the earliest OUTPUT hook it sets them to `notrack`, then changes the mark to the
+bypass value `0xff`. This is compatible with the exact
+`meta mark 0xff return` rule commonly used by PassWall in nftables mode. If
+PassWall uses a different bypass value, set the same value in
+`flowfake.main.bypass_mark`.
 
-两者共存不等于所有代理流量都会触发 FlowFake。直连流量按原始端口匹配；
-经 PassWall 代理后，FlowFake 在 WAN 侧看到的是代理节点的外层连接，只有
-外层协议和端口也落入 FlowFake 范围时才会注入。PassWall 主动阻断的 QUIC
-或已经转换为其他端口的代理连接不会进入相应 FlowFake 规则。
+Coexistence does not mean every proxied flow triggers FlowFake. Direct traffic
+is matched by its original port. After PassWall proxying, FlowFake sees the
+outer connection to the proxy node on the WAN side, so injection occurs only
+when that outer protocol and port also fall within FlowFake's configured
+range. QUIC blocked by PassWall or proxy connections remapped to other ports
+do not enter the corresponding FlowFake rules.
 
-## 从 Release 安装
+## Install from a Release
 
 ```sh
-VERSION=0.2.0
+VERSION=0.3.0
 BASE="https://github.com/chmod740/flowfake/releases/download/v${VERSION}"
 
 wget "${BASE}/flowfake_${VERSION}_x86_64.ipk"
@@ -99,19 +126,28 @@ opkg install kmod-nfnetlink-queue kmod-nft-queue
 opkg install "./flowfake_${VERSION}_x86_64.ipk"
 ```
 
-从 v0.1.0 升级时，先备份 `/etc/config/flowfake`，再安装 v0.2.0 IPK。
-该文件是 conffile，正常升级会保留现有配置。升级过程会停止旧服务，新包
-不会自动恢复正在运行的注入；请在维护窗口核对 `main.enabled` 后显式执行
-`/etc/init.d/flowfake restart`，并检查状态、队列和防火墙规则。
+When upgrading from v0.1.0 or v0.2.0, back up `/etc/config/flowfake` before
+installing the v0.3.0 IPK. This file is a conffile and a normal upgrade
+preserves the existing configuration. The upgrade stops the old service, and
+the new package does not automatically resume active injection. During a
+maintenance window, verify `main.enabled`, explicitly run
+`/etc/init.d/flowfake restart`, then check status, queues, and firewall rules.
 
-安装后访问 LuCI：
+Open LuCI after installation:
 
 ```text
-服务 → FlowFake
+Services → FlowFake
 ```
 
-软件包会注册开机服务，但总开关保持关闭。先检查 WAN 接口、端口、TTL 和
-队列，再显式启用：
+The combined FlowFake IPK from GitHub Releases contains both English and
+Simplified Chinese interfaces; no separate FlowFake language package is
+required. The page follows the current LuCI language. A Simplified Chinese
+system still needs OpenWrt's `luci-i18n-base-zh-cn` base language package.
+Native OpenWrt buildroot builds use the standard separate
+`luci-i18n-flowfake-zh-cn` package generated by `luci.mk`.
+
+The package registers a boot service, but the master switch remains off. Check
+the WAN interface, ports, TTL, and queue numbers before enabling it explicitly:
 
 ```sh
 uci set flowfake.main.enabled='1'
@@ -120,24 +156,25 @@ uci commit flowfake
 /usr/libexec/flowfake-status
 ```
 
-状态中至少应满足：
+Status should include at least:
 
 ```text
 running=true
 firewall=true
-tcp_queue_bound=true     # TCP 启用时
-udp_queue_bound=true     # UDP 启用时
+tcp_queue_bound=true     # when TCP is enabled
+udp_queue_bound=true     # when UDP is enabled
 tcp.errors=0
 udp.errors=0
 ```
 
-## 建议的起始配置
+## Recommended starting configuration
 
-默认总开关和 UDP 都安全关闭；下表列出随包安装的初始配置：
+The master switch and UDP are safely disabled by default. The package installs
+these initial values:
 
-| 参数 | TCP | UDP |
+| Setting | TCP | UDP |
 |---|---|---|
-| enabled | 配置启用，总开关关闭 | 关闭 |
+| enabled | configured on; master switch off | off |
 | direction | outbound | outbound |
 | ports | `80,443` | `443,3478,5004,5060,19302-19309` |
 | ttl | 3 | 3 |
@@ -145,47 +182,52 @@ udp.errors=0
 | packet_limit | 1 | 5 |
 | queue | 512 | 513 |
 
-实际部署建议从更窄的目标端口开始：
+Start a real deployment with a narrower destination port range:
 
-- 不要把 DNS、DHCP、NTP 等基础设施 UDP 端口加入处理范围。
-- UDP 入站注入被配置层明确拒绝。
-- 动态 UDP 模式在收到首个反向数据报前不会猜测 TTL，也不会注入。
-- TCP Fast Open Cookie 默认做等长移除；带 SYN data 的连接会跳过注入。
-- IPv6 默认关闭，只有完成 ICMPv6、PMTU 和真实应用回归后再启用。
+- Do not include infrastructure UDP ports such as DNS, DHCP, or NTP.
+- The configuration layer explicitly rejects inbound UDP injection.
+- Dynamic UDP mode neither guesses a TTL nor injects before observing the first
+  reverse datagram.
+- TCP Fast Open cookies are removed without changing option length by default;
+  connections carrying SYN data skip injection.
+- IPv6 is disabled by default. Enable it only after validating ICMPv6, PMTU,
+  and real applications.
 
-TTL 应按实际路径测量。至少验证普通 ICMP、PMTU、TCP、QUIC/connected UDP、
-本机代理和目标端日志；发现重连、异步错误或目标收到伪装负载时，应降低
-TTL、缩小端口范围或关闭对应协议。
+Measure TTL on the real path. At minimum, test ordinary ICMP, PMTU, TCP,
+QUIC/connected UDP, local proxies, and destination logs. If you observe
+reconnections, asynchronous errors, or decoy payloads arriving at the
+destination, lower the TTL, narrow the port range, or disable the affected
+protocol.
 
-## 构建
+## Build
 
-要求 Go 1.24+：
+Go 1.24+ is required:
 
 ```sh
 go test -race ./...
 go vet ./...
 
-VERSION=0.2.0 \
+VERSION=0.3.0 \
 OPENWRT_ARCH=x86_64 \
 ./scripts/package-openwrt.sh
 ```
 
-输出位于 `dist/openwrt/`：
+Output is written to `dist/openwrt/`:
 
 ```text
-flowfake_0.2.0_x86_64.ipk
-flowfake_0.2.0_x86_64.ipk.sha256
+flowfake_0.3.0_x86_64.ipk
+flowfake_0.3.0_x86_64.ipk.sha256
 ```
 
-其他架构示例：
+Example for another architecture:
 
 ```sh
-VERSION=0.2.0 OPENWRT_ARCH=aarch64_generic ./scripts/package-openwrt.sh
+VERSION=0.3.0 OPENWRT_ARCH=aarch64_generic ./scripts/package-openwrt.sh
 ```
 
-## 测试
+## Testing
 
-### 单元与 OpenWrt 包门禁
+### Unit and OpenWrt package gates
 
 ```sh
 go test -race ./...
@@ -193,83 +235,92 @@ go vet ./...
 ./scripts/test-openwrt-package.sh
 ```
 
-### Docker/netns 报文测试
+### Docker/netns packet tests
 
 ```sh
 ./scripts/test-netns.sh
 ./scripts/test-ab.sh
 ```
 
-测试在独立 network namespace 中建立：
+The tests build this topology in isolated network namespaces:
 
 ```text
 client → router/FlowFake → ISP observer → server
 ```
 
-主要断言包括：
+Main assertions include:
 
-- OFF 不出现伪装报文，ON 按配置注入。
-- 伪装 TCP/UDP 位于真实应用数据之前。
-- NAT 后伪装包与真实包使用相同 WAN 五元组。
-- UDP Length、checksum 正确，真实数据报只交付一次。
-- 低 TTL 报文对 observer 可见，但不抵达测试 server。
-- 精确标记的 ICMP 错误被隔离，普通 ICMP 保留。
+- OFF produces no decoy packet; ON injects according to configuration.
+- Decoy TCP/UDP packets precede real application data.
+- After NAT, decoy and real packets use the same WAN five-tuple.
+- UDP length and checksum are valid, and the real datagram is delivered once.
+- The observer sees low-TTL packets, but they do not reach the test server.
+- ICMP errors containing the exact marker are isolated while ordinary ICMP is
+  retained.
 
-`test-ab.sh` 使用明确标注的本地确定性分类器模拟优先级变化。它只证明
-FlowFake 能驱动这种分类器，不是任何真实运营商的提速证据。
+`test-ab.sh` uses an explicitly labeled, deterministic local classifier to
+simulate a priority change. It proves only that FlowFake can drive that
+classifier, not that any real ISP will increase throughput.
 
-Docker 内核缺少 NFQUEUE 能力时，测试返回退出码 `77` 和
-`FLOWFAKE_SKIP`，不会把跳过伪装为通过。
+If the Docker kernel lacks NFQUEUE support, the test returns exit code `77` and
+`FLOWFAKE_SKIP`; it never reports a skipped test as a pass.
 
-### 自有端点 A/B
+### A/B testing against your own endpoint
 
-仓库还提供：
+The repository also provides:
 
-- `scripts/test-download-ab.sh`：TCP/HTTPS Range 平衡配对测试。
-- `scripts/test-udp-ttl.sh`：HTTP/3 的 OFF、TTL 3/5/7 平衡区组测试。
-- `scripts/h3-download.py`：严格 HTTP/3 Range 客户端，不回退 HTTP/2。
+- `scripts/test-download-ab.sh`: balanced paired TCP/HTTPS Range tests.
+- `scripts/test-udp-ttl.sh`: balanced-block HTTP/3 tests for OFF and TTL 3/5/7.
+- `scripts/h3-download.py`: strict HTTP/3 Range client with no HTTP/2 fallback.
 
-这些脚本会操作指定 OpenWrt 测试机，只能在授权环境中运行。URL 可能包含
-凭据，不应提交真实 URL、令牌或服务端配置。
+These scripts modify the specified OpenWrt test device and must be used only in
+an authorized environment. URLs may contain credentials; never commit real
+URLs, tokens, or server configuration.
 
-## 运维与回滚
+## Operations and rollback
 
-停止服务只删除 FlowFake 自己的 nft table：
+Stopping the service removes only FlowFake's own nft table:
 
 ```sh
 /etc/init.d/flowfake stop
 nft list table inet flowfake
 ```
 
-最后一条命令应报告表不存在。完整部署和回滚脚本：
+The last command should report that the table does not exist. Full deployment
+and rollback scripts:
 
 ```sh
 FLOWFAKE_HOST=root@192.168.1.1 \
-./scripts/deploy-openwrt.sh --package dist/openwrt/flowfake_0.2.0_x86_64.ipk
+./scripts/deploy-openwrt.sh --package dist/openwrt/flowfake_0.3.0_x86_64.ipk
 
 FLOWFAKE_HOST=root@192.168.1.1 \
 ./scripts/rollback-openwrt.sh
 ```
 
-`deploy-openwrt.sh` 使用备份和定时 fail-safe；`rollback-openwrt.sh` 默认
-关闭注入且不卸载共享的内核 NFQUEUE 模块。
+`deploy-openwrt.sh` uses backups and a timed fail-safe.
+`rollback-openwrt.sh` disables injection by default and does not uninstall
+shared kernel NFQUEUE modules.
 
-## 文档
+## Documentation
 
-- [实现与报文边界](docs/IMPLEMENTATION.md)
-- [验证方法与结果](docs/VALIDATION.md)
-- [部署、健康检查与回滚](docs/DEPLOYMENT.md)
-- [隔离测试说明](tests/README.md)
+- [Implementation and packet boundaries (Chinese)](docs/IMPLEMENTATION.md)
+- [Validation methods and results (Chinese)](docs/VALIDATION.md)
+- [Deployment, health checks, and rollback (Chinese)](docs/DEPLOYMENT.md)
+- [Isolated test guide](tests/README.md)
 
-## 与 FakeHTTP / FakeSIP 的关系
+## Relationship to FakeHTTP / FakeSIP
 
-FlowFake 没有复制上游 C 文件，而是依据公开行为和源码分析独立实现。项目
-统一了 TCP/UDP 进程、OpenWrt 生命周期、NAT 后五元组、精确 ICMP guard、
-状态观测和 fail-open 处理。详细差异见
-[实现说明](docs/IMPLEMENTATION.md)。
+FlowFake does not copy the upstream C files; it is an independent
+implementation based on publicly observable behavior and source analysis. It
+unifies TCP/UDP processing, the OpenWrt lifecycle, post-NAT five-tuples, precise
+ICMP guards, status visibility, and fail-open handling. See the
+[implementation notes (Chinese)](docs/IMPLEMENTATION.md) for detailed
+differences.
 
-## 许可证
+## License
 
-FlowFake 使用 [GPL-3.0-or-later](LICENSE)。[NOTICE](NOTICE) 保留
-FakeHTTP、FakeSIP 及相关贡献者的归属；随二进制分发的 Go 模块许可证见
-[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
+FlowFake is licensed under [GPL-3.0-or-later](LICENSE). [NOTICE](NOTICE)
+retains attribution for FakeHTTP, FakeSIP, and related contributors. Licenses
+for Go modules distributed with the binary are listed in
+[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES). The host-side LMO conversion
+helper is licensed under [Apache-2.0](LICENSES/Apache-2.0.txt).

@@ -1,8 +1,31 @@
 # 验证报告
 
-本文汇总 v0.2.0 发布前的可复用验证结果。公开仓库不保存真实生产地址、
-访问令牌、运营商跳点、PID、现场备份路径或包含用户流量的 pcap。原始运行
-产物默认写入被 Git 忽略的 `tests/results/`，需要在本地自行生成。
+本文汇总 v0.2.0 发布前的可复用数据面验证，以及 v0.3.0 的双语安装包增量
+验证。公开仓库不保存真实生产地址、访问令牌、运营商跳点、PID、现场备份
+路径或包含用户流量的 pcap。原始运行产物默认写入被 Git 忽略的
+`tests/results/`，需要在本地自行生成。
+
+## v0.3.0 双语增量验证
+
+本次没有修改 daemon、UCI schema 或 nftables 数据路径，沿用下文的 v0.2.0
+报文级结果；新增门禁集中在 LuCI 国际化和 Release 合并 IPK：
+
+| 门禁 | 结果 |
+|---|---|
+| 4 个 LuCI 页面和菜单使用英文 msgid，源码无残留中文 | PASS |
+| POT 与 `zh_Hans` PO 完整覆盖 231 个唯一源字符串 | PASS |
+| 占位符、首尾空格、空翻译和陈旧 msgid 检查 | PASS |
+| LMO 最小样本与 OpenWrt LuCI 官方 golden vector 一致 | PASS |
+| 当前完整 PO 与官方 `po2lmo` 输出逐字节一致 | PASS |
+| x86_64 合并 IPK 包含 `flowfake.zh-cn.lmo` 和语言注册脚本 | PASS |
+| 继承交叉编译环境时仍可生成 AArch64 包和主机端 LMO | PASS |
+| OpenWrt 24.10.x UTM 中从旧版升级，语言脚本被消费、LuCI 缓存清理 | PASS |
+| 同一 IPK 在 `zh_cn` 与 `en` 下显示对应菜单和 FlowFake 页面 | PASS |
+
+UTM 验证使用默认关闭配置，不启动报文注入；中英文切换同时检查了菜单、
+控制中心、状态卡片、基础配置和按钮文本。标准 OpenWrt buildroot 仍由
+`luci.mk` 生成独立的 `luci-i18n-flowfake-zh-cn`，GitHub Release 的自建
+合并 IPK 则把同一 LMO 直接装入主包。
 
 ## 1. 验收范围
 

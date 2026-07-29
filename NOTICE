@@ -15,6 +15,17 @@ Those projects are also distributed under GPL-3.0. FlowFake does not contain
 their source files, but preserves attribution because its packet strategy and
 compatibility goals were studied from them.
 
+The host-side LMO conversion helper in tools/po2lmo contains a modified Go
+port of hashing and binary-layout code from OpenWrt LuCI:
+
+  * LuCI po2lmo and lmo, Copyright (C) 2009-2012
+    Jo-Philipp Wich <jow@openwrt.org>
+    https://github.com/openwrt/luci
+
+Those portions and the FlowFake modifications in that helper are distributed
+under Apache License 2.0. The license text is in LICENSES/Apache-2.0.txt. The
+helper runs only on the build host and is not included in the device binary.
+
 The third-party Go modules used by this project retain their own copyright and
 license notices. The notices required for the distributed Linux binary are in
 THIRD_PARTY_NOTICES and are installed with the OpenWrt package.

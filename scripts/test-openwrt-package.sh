@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(unset CDPATH; cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.3.0}"
 OPENWRT_ARCH="${OPENWRT_ARCH:-x86_64}"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/flowfake-ipk-test.XXXXXX")"
 
@@ -38,6 +38,7 @@ if command -v node >/dev/null 2>&1; then
 		node --check "$javascript" >/dev/null
 	done < <(find "$ROOT/openwrt/luci-app-flowfake" -type f -name '*.js' | sort)
 fi
+"$ROOT/scripts/check-luci-i18n.py"
 
 printf '%s\n' '==> Build combined OpenWrt IPK'
 package="$(
@@ -72,6 +73,9 @@ for path in \
 	usr/share/licenses/flowfake/LICENSE \
 	usr/share/licenses/flowfake/NOTICE \
 	usr/share/licenses/flowfake/THIRD_PARTY_NOTICES \
+	usr/share/licenses/flowfake/Apache-2.0.txt \
+	usr/lib/lua/luci/i18n/flowfake.zh-cn.lmo \
+	etc/uci-defaults/luci-i18n-flowfake-zh-cn \
 	usr/share/luci/menu.d/luci-app-flowfake.json \
 	usr/share/rpcd/acl.d/luci-app-flowfake.json \
 	www/luci-static/resources/view/flowfake/status.js \
@@ -82,6 +86,30 @@ for path in \
 	require_file "$WORK_DIR/$path"
 done
 [[ -d "$WORK_DIR/etc/flowfake/payloads" ]]
+[[ -x "$WORK_DIR/etc/uci-defaults/luci-i18n-flowfake-zh-cn" ]]
+grep -q "luci.languages.zh_cn='简体中文 (Simplified Chinese)'" \
+	"$WORK_DIR/etc/uci-defaults/luci-i18n-flowfake-zh-cn"
+grep -Fq '/etc/init.d/flowfake enable' \
+	"$WORK_DIR/etc/uci-defaults/luci-i18n-flowfake-zh-cn"
+if grep -q '^exit ' "$WORK_DIR/etc/uci-defaults/luci-i18n-flowfake-zh-cn"; then
+	printf '%s\n' 'language defaults must remain safe to source' >&2
+	exit 1
+fi
+grep -Fq "( . \"\$defaults\" ) && rm -f \"\$defaults\"" \
+	"$WORK_DIR/control/postinst"
+grep -Fq 'rm -f /tmp/luci-indexcache.*' "$WORK_DIR/control/postinst"
+grep -Fq 'rm -rf /tmp/luci-modulecache/' "$WORK_DIR/control/postinst"
+host_goos="$(go env GOHOSTOS)"
+host_goarch="$(go env GOHOSTARCH)"
+(
+	cd "$ROOT"
+	unset GOARM GOMIPS
+	GOOS="$host_goos" GOARCH="$host_goarch" go run ./tools/po2lmo \
+		"$ROOT/openwrt/luci-app-flowfake/po/zh_Hans/flowfake.po" \
+		"$WORK_DIR/flowfake.expected.zh-cn.lmo"
+)
+cmp "$WORK_DIR/flowfake.expected.zh-cn.lmo" \
+	"$WORK_DIR/usr/lib/lua/luci/i18n/flowfake.zh-cn.lmo"
 
 grep -q '^Architecture: '"$OPENWRT_ARCH"'$' "$WORK_DIR/control/control"
 grep -q '^Version: '"$VERSION"'$' "$WORK_DIR/control/control"
